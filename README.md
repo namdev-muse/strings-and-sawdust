@@ -70,6 +70,15 @@ npm run screenshots   # README / scorecard captures
 
 ## Version
 
+v0.5.0 — PEAK graphics + menu max-out: the playbill splits into
+two gilt plates with the dancing marionette centre stage between
+them; procedural walnut grain, velvet damask and dress brocade;
+apron/pocket/scalloped underskirt/striped stockings/feathered hat
+costume detail; carved rosettes, column fluting, valance scallops
+and tassels; house flats, lamp posts, sandbag stacks and a wax
+pot at the wings; spotlight beam + footlight glow brought into
+frame; audience shoulders and varied hats; richer painted
+backdrop (spire, chimneys, moon halo); larger frayed labels.
 v0.4.1 — wax confirmation toast; finale panel button fix.
 v0.4.0 — M4 depth systems bind: string wear & wax (scene 3),
 sandbag strain (scene 5; heavy pegs strain, light pegs settle —

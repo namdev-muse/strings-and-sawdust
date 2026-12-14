@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.4.1 — depth systems bind — a marionette pose puzzle.
+// Strings & Sawdust v0.5.0 — PEAK graphics + menu max-out — a marionette pose puzzle.
 // Three.js 0.160.0 via CDN import map, no build step.
 // Pull a peg, strike the cue pose, take a bow.
 import * as THREE from 'three';
@@ -160,17 +160,81 @@ const foot = new THREE.PointLight(0xffb45e, 26, 16, 1.8);
 foot.position.set(0, 0.7, 4.6); scene.add(foot);
 const rim = new THREE.PointLight(0x7fd4c9, 10, 18, 1.8);
 rim.position.set(-6, 5, -2); scene.add(rim);
+const spot = new THREE.SpotLight(0xffe0b0, 55, 26, 0.46, 0.55, 1.4);
+spot.position.set(1.6, 9.5, 5.5);
+spot.target.position.set(0, 2.4, 0.4);
+scene.add(spot, spot.target);
 
+// Procedural material variation (M5): walnut grain, velvet pile and
+// dress brocade painted on canvas — no flat-fill surfaces on hero,
+// curtains or floorboards.
+function canvasTex(w, h, paint, rx = 1, ry = 1) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  paint(c.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(rx, ry);
+  tex.anisotropy = 4;
+  return tex;
+}
+const woodTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#6b4426'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 46; i++) {
+    g.strokeStyle = i % 3 ? 'rgba(46,26,12,0.35)' : 'rgba(214,164,106,0.28)';
+    g.lineWidth = 1 + (i % 4);
+    g.beginPath();
+    const y = (i * 37) % h;
+    g.moveTo(0, y);
+    for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x * 0.05 + i) * 3.2);
+    g.stroke();
+  }
+  for (let i = 0; i < 7; i++) { // knots
+    const x = (i * 71) % w, y = (i * 53) % h;
+    g.strokeStyle = 'rgba(40,22,10,0.55)';
+    for (let r = 3; r < 11; r += 3) { g.beginPath(); g.ellipse(x, y, r * 1.6, r, 0.3, 0, Math.PI * 2); g.stroke(); }
+  }
+}, 3, 1);
+const velvetTex = canvasTex(256, 256, (g, w, h) => {
+  const grad = g.createLinearGradient(0, 0, w, 0);
+  for (let i = 0; i <= 8; i++) grad.addColorStop(i / 8, i % 2 ? '#5e1624' : '#8c2738');
+  g.fillStyle = grad; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = i % 2 ? 'rgba(255,190,170,0.05)' : 'rgba(20,4,8,0.09)';
+    g.fillRect((i * 167) % w, (i * 89) % h, 2, 5);
+  }
+  // gilt damask diamonds woven into the pile
+  g.strokeStyle = 'rgba(232,201,90,0.20)'; g.lineWidth = 1.6;
+  for (let y = 24; y < h; y += 64) for (let x = 24; x < w; x += 64) {
+    g.beginPath(); g.moveTo(x, y - 13); g.lineTo(x + 10, y); g.lineTo(x, y + 13);
+    g.lineTo(x - 10, y); g.closePath(); g.stroke();
+    g.fillStyle = 'rgba(232,201,90,0.24)'; g.fillRect(x - 1.5, y - 1.5, 3, 3);
+  }
+}, 2, 3);
+const brocadeTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#8c2b4a'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) {
+    const ox = x + ((y / 32) % 2) * 16;
+    g.fillStyle = 'rgba(232,201,90,0.55)';
+    g.beginPath(); g.arc(ox + 8, y + 16, 3.2, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(242,227,198,0.35)'; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(ox + 8, y + 5); g.lineTo(ox + 17, y + 16);
+    g.lineTo(ox + 8, y + 27); g.lineTo(ox - 1, y + 16); g.closePath(); g.stroke();
+  }
+  for (let i = 0; i < 500; i++) {
+    g.fillStyle = 'rgba(30,6,14,0.08)';
+    g.fillRect((i * 131) % w, (i * 67) % h, 2, 2);
+  }
+}, 3, 2);
 const MAT = {
-  walnut: new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.85 }),
-  walnutDark: new THREE.MeshStandardMaterial({ color: 0x3d2614, roughness: 0.9 }),
-  crimson: new THREE.MeshStandardMaterial({ color: 0x7a1f2b, roughness: 0.95 }),
-  crimsonDeep: new THREE.MeshStandardMaterial({ color: 0x4d1220, roughness: 0.95 }),
+  walnut: new THREE.MeshStandardMaterial({ map: woodTex, color: 0xb98d63, roughness: 0.85 }),
+  walnutDark: new THREE.MeshStandardMaterial({ map: woodTex, color: 0x7d5a3a, roughness: 0.9 }),
+  crimson: new THREE.MeshStandardMaterial({ map: velvetTex, color: 0xd8a0a8, roughness: 0.95 }),
+  crimsonDeep: new THREE.MeshStandardMaterial({ map: velvetTex, color: 0x9a6a72, roughness: 0.95 }),
   gilt: new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.35, metalness: 0.75 }),
   cream: new THREE.MeshStandardMaterial({ color: 0xf2e3c6, roughness: 0.7 }),
   teal: new THREE.MeshStandardMaterial({ color: 0x1f4d4a, roughness: 0.8 }),
   skin: new THREE.MeshStandardMaterial({ color: 0xe8b48c, roughness: 0.65 }),
-  dress: new THREE.MeshStandardMaterial({ color: 0x8c2b4a, roughness: 0.8 }),
+  dress: new THREE.MeshStandardMaterial({ map: brocadeTex, color: 0xe8c8d0, roughness: 0.8 }),
   dressTrim: new THREE.MeshStandardMaterial({ color: 0xe8c95a, roughness: 0.5, metalness: 0.4 }),
   hair: new THREE.MeshStandardMaterial({ color: 0x2e1a0e, roughness: 0.9 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x140a10, roughness: 1 }),
@@ -201,15 +265,42 @@ function backdropTexture() {
   g.globalAlpha = 1;
   g.beginPath(); g.arc(820, 105, 52, 0, Math.PI * 2); g.fillStyle = '#f6ead0'; g.fill();
   g.beginPath(); g.arc(795, 92, 46, 0, Math.PI * 2); g.fillStyle = '#1a4442'; g.fill();
+  // moon halo + painted brush streaks in the night sky
+  const halo = g.createRadialGradient(820, 105, 40, 820, 105, 190);
+  halo.addColorStop(0, 'rgba(246,234,208,0.35)'); halo.addColorStop(1, 'rgba(246,234,208,0)');
+  g.fillStyle = halo; g.fillRect(600, 0, 424, 330);
+  g.strokeStyle = 'rgba(127,212,201,0.10)'; g.lineWidth = 7;
+  for (let i = 0; i < 16; i++) {
+    g.beginPath(); const y = 30 + i * 17;
+    g.moveTo((i * 97) % 500, y); g.lineTo(340 + ((i * 131) % 620), y + 9); g.stroke();
+  }
+  // far hill + church spire silhouette layer
+  g.fillStyle = '#1b4743';
+  g.beginPath(); g.moveTo(0, 392);
+  for (let x = 0; x <= 1024; x += 128) g.lineTo(x, 392 - Math.sin(x * 0.006) * 42 - (x % 256 === 0 ? 18 : 0));
+  g.lineTo(1024, 512); g.lineTo(0, 512); g.fill();
+  g.fillRect(472, 268, 34, 130);
+  g.beginPath(); g.moveTo(464, 268); g.lineTo(489, 196); g.lineTo(514, 268); g.fill();
+  g.fillStyle = '#ffca7a'; g.fillRect(483, 300, 12, 20);
   g.fillStyle = '#122e30';
   const roofs = [[0, 360, 190, 152], [170, 395, 150, 117], [310, 345, 210, 167], [505, 400, 160, 112],
     [650, 355, 200, 157], [835, 390, 189, 122]];
   for (const [x, y, w, h] of roofs) {
     g.fillRect(x, y, w, h);
     g.beginPath(); g.moveTo(x - 8, y); g.lineTo(x + w / 2, y - 52); g.lineTo(x + w + 8, y); g.fill();
+    g.fillRect(x + w * 0.68, y - 62, 17, 42); // chimney
+    g.fillStyle = 'rgba(242,227,198,0.16)';
+    g.beginPath(); g.ellipse(x + w * 0.68 + 20, y - 82, 15, 8, -0.4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#122e30';
   }
-  g.fillStyle = '#ffca7a';
-  for (let i = 0; i < 42; i++) g.fillRect(30 + ((i * 211) % 960), 385 + ((i * 67) % 95), 9, 12);
+  for (let i = 0; i < 52; i++) {
+    g.fillStyle = i % 5 === 0 ? '#ffe9b0' : '#ffca7a';
+    g.globalAlpha = 0.72 + ((i * 29) % 28) / 100;
+    g.fillRect(30 + ((i * 211) % 960), 385 + ((i * 67) % 95), 9, 12);
+    g.fillStyle = 'rgba(18,46,48,0.8)';
+    g.fillRect(34 + ((i * 211) % 960), 385 + ((i * 67) % 95), 1.6, 12);
+  }
+  g.globalAlpha = 1;
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -217,7 +308,7 @@ function backdropTexture() {
 
 // ---------- the stage ----------
 const stage = new THREE.Group(); scene.add(stage);
-const curtainFolds = [], audienceHeads = [], footFlames = [];
+const curtainFolds = [], audienceHeads = [], footFlames = [], footGlows = [];
 {
   // floorboards
   for (let i = 0; i < 13; i++) {
@@ -249,17 +340,66 @@ const curtainFolds = [], audienceHeads = [], footFlames = [];
   stage.add(box(13.2, 0.16, 0.95, MAT.gilt, 0, 7.14, -0.6));
   const valance = cyl(0.34, 0.34, 11.4, MAT.crimson, 12);
   valance.rotation.z = Math.PI / 2; valance.position.set(0, 6.95, -0.1); stage.add(valance);
-  const crest = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), MAT.gilt);
-  crest.position.set(0, 8.35, -0.6); crest.castShadow = true; stage.add(crest);
-  // footlights: brass cups + flame spheres
+  const crest = new THREE.Mesh(new THREE.SphereGeometry(0.29, 18, 14), MAT.gilt);
+  crest.position.set(0, 8.32, -0.6); crest.castShadow = true; stage.add(crest);
+  const crestRing = new THREE.Mesh(new THREE.TorusGeometry(0.40, 0.045, 8, 24), MAT.gilt);
+  crestRing.position.copy(crest.position); stage.add(crestRing);
+  for (const sx of [-1, 1]) {
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 12), MAT.gilt);
+    finial.position.set(sx * 6.1, 7.95, -0.6); finial.castShadow = true; stage.add(finial);
+  }
+  // carved gilt rosettes marching along the arch beam + column fluting
+  for (let i = 0; i < 11; i++) {
+    const ros = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.045, 8, 16), MAT.gilt);
+    ros.position.set(-5 + i, 7.65, -0.12); stage.add(ros);
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), MAT.crimson);
+    bead.position.set(-5 + i, 7.65, -0.08); stage.add(bead);
+  }
+  for (const sx of [-1, 1]) for (let i = -1; i <= 1; i++) {
+    const flute = cyl(0.045, 0.045, 6.4, MAT.gilt, 6);
+    flute.position.set(sx * 6.1 + i * 0.24, 3.85, -0.14); stage.add(flute);
+  }
+  // valance scallops + gilt fringe tassels
+  for (let i = 0; i < 15; i++) {
+    const x = -5.25 + i * 0.75;
+    const scallop = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), i % 2 ? MAT.crimson : MAT.crimsonDeep);
+    scallop.scale.set(1, 0.72, 0.55); scallop.position.set(x, 6.72, -0.05);
+    scallop.castShadow = true; stage.add(scallop);
+    const tassel = cyl(0.015, 0.07, 0.24, MAT.gilt, 8);
+    tassel.position.set(x, 6.38, -0.02); stage.add(tassel);
+  }
+  // footlights: brass cups + flames + additive glow, set back far
+  // enough to read above the peg bar in landscape (M4 defect)
+  const glowTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(255,214,140,0.9)');
+    grad.addColorStop(0.4, 'rgba(255,170,80,0.32)');
+    grad.addColorStop(1, 'rgba(255,150,60,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
   for (let i = 0; i < 9; i++) {
     const x = -4.8 + i * 1.2;
-    const cup = cyl(0.09, 0.16, 0.22, MAT.gilt, 10); cup.position.set(x, 0.11, 4.9); stage.add(cup);
-    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffc46b }));
-    flame.position.set(x, 0.34, 4.9); flame.scale.y = 1.7; stage.add(flame);
+    const cup = cyl(0.10, 0.19, 0.26, MAT.gilt, 10); cup.position.set(x, 0.13, 4.05); stage.add(cup);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffd98a }));
+    flame.position.set(x, 0.40, 4.05); flame.scale.y = 1.7; stage.add(flame);
     footFlames.push(flame);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, transparent: true, opacity: 0.75,
+      blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.set(1.15, 1.15, 1); glow.position.set(x, 0.44, 4.05);
+    stage.add(glow); footGlows.push(glow);
   }
+  // visible spotlight beam from the flies onto the marionette
+  const beam = new THREE.Mesh(
+    new THREE.ConeGeometry(2.15, 7.6, 24, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.055,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.set(0.7, 4.3, 1.5); beam.rotation.z = 0.10; beam.rotation.x = -0.13;
+  beam.name = 'beam'; stage.add(beam);
   // side flats: painted trees
   for (const sx of [-1, 1]) {
     const trunk = cyl(0.09, 0.14, 1.6, MAT.walnutDark, 8);
@@ -270,14 +410,73 @@ const curtainFolds = [], audienceHeads = [], footFlames = [];
       puff.castShadow = true; stage.add(puff);
     }
   }
+  // painted house flats behind the trees, lamp posts, and the
+  // working props of the depth systems: sandbag stacks on ropes
+  // (tension) and a wax pot on a stool (wear) at the wings.
+  for (const sx of [-1, 1]) {
+    const house = box(1.7, 1.9, 0.18, MAT.crimsonDeep, sx * 4.55, 0.95, -2.85); stage.add(house);
+    const roof = cyl(0.02, 1.25, 0.8, MAT.crimsonDeep, 4);
+    roof.rotation.y = Math.PI / 4; roof.scale.z = 0.28;
+    roof.position.set(sx * 4.55, 2.25, -2.85); stage.add(roof);
+    for (const [wx, wy] of [[-0.42, 1.25], [0.42, 1.25], [0, 0.55]]) {
+      const win = box(0.30, 0.38, 0.05,
+        new THREE.MeshBasicMaterial({ color: 0xffca7a }), sx * 4.55 + wx, wy, -2.74);
+      stage.add(win);
+    }
+    const post = cyl(0.045, 0.06, 2.3, MAT.dark, 8);
+    post.position.set(sx * 3.30, 1.15, -1.35); stage.add(post);
+    const lampBall = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+    lampBall.position.set(sx * 3.30, 2.48, -1.35); stage.add(lampBall);
+    const lampCap = cyl(0.02, 0.26, 0.22, MAT.dark, 10);
+    lampCap.position.set(sx * 3.30, 2.72, -1.35); stage.add(lampCap);
+    // sandbags: three slumped sacks + rope up into the flies
+    for (let i = 0; i < 3; i++) {
+      const sack = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10),
+        new THREE.MeshStandardMaterial({ color: i % 2 ? 0x8a6f4d : 0x77592f, roughness: 1 }));
+      sack.scale.set(1.25, 0.62, 0.85);
+      sack.position.set(sx * 4.72 + (i - 1) * 0.16, 0.20 + i * 0.30, 1.35);
+      sack.rotation.y = sx * i * 0.35; sack.castShadow = true; stage.add(sack);
+    }
+    const rope = cyl(0.016, 0.016, 5.6, new THREE.MeshStandardMaterial({ color: 0x9a7c55, roughness: 1 }), 6);
+    rope.position.set(sx * 4.72, 3.6, 1.35); stage.add(rope);
+    const pulley = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 8, 18), MAT.gilt);
+    pulley.position.set(sx * 4.72, 6.35, 1.35); stage.add(pulley);
+  }
+  // wax pot + brush on a stool, stage left
+  {
+    const stool = cyl(0.34, 0.28, 0.55, MAT.walnut, 12);
+    stool.position.set(3.95, 0.28, 1.9); stage.add(stool);
+    const pot = cyl(0.24, 0.19, 0.30, MAT.gilt, 14);
+    pot.position.set(3.95, 0.70, 1.9); stage.add(pot);
+    const waxTop = cyl(0.21, 0.21, 0.05, MAT.cream, 14);
+    waxTop.position.set(3.95, 0.86, 1.9); stage.add(waxTop);
+    const brush = cyl(0.025, 0.04, 0.55, MAT.walnutDark, 8);
+    brush.position.set(4.18, 0.92, 1.9); brush.rotation.z = -0.7; stage.add(brush);
+  }
   // audience silhouettes (foreground)
   for (let i = 0; i < 11; i++) {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), MAT.dark);
-    head.position.set(-5.6 + i * 1.12, -0.55 + ((i * 29) % 3) * 0.09, 7.6);
+    head.position.set(-5.6 + i * 1.12, -0.30 + ((i * 29) % 3) * 0.09, 7.35);
     head.userData = { baseY: head.position.y, i };
     stage.add(head); audienceHeads.push(head);
-    const hat = cyl(0.36, 0.38, 0.1, MAT.dark, 12);
-    hat.position.copy(head.position); hat.position.y += 0.3; stage.add(hat);
+    const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.52, 12, 10), MAT.dark);
+    shoulders.scale.set(1.25, 0.62, 0.8);
+    shoulders.position.copy(head.position); shoulders.position.y -= 0.42; stage.add(shoulders);
+    head.userData.shoulders = shoulders;
+    if (i % 3 === 0) { // top hat
+      const hat = cyl(0.24, 0.26, 0.42, MAT.dark, 12);
+      hat.position.copy(head.position); hat.position.y += 0.48; stage.add(hat);
+      const brim = cyl(0.40, 0.40, 0.05, MAT.dark, 14);
+      brim.position.copy(head.position); brim.position.y += 0.28; stage.add(brim);
+      head.userData.hat = hat; head.userData.brim = brim;
+    } else if (i % 3 === 1) { // bowler
+      const hat = new THREE.Mesh(new THREE.SphereGeometry(0.30, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), MAT.dark);
+      hat.position.copy(head.position); hat.position.y += 0.16; stage.add(hat);
+      const brim = cyl(0.42, 0.42, 0.045, MAT.dark, 14);
+      brim.position.copy(head.position); brim.position.y += 0.17; stage.add(brim);
+      head.userData.hat = hat; head.userData.brim = brim;
+    } // else: bare head / hair bun reads as silhouette variety
   }
   // dust motes in the footlight glow
   const dustGeo = new THREE.BufferGeometry();
@@ -349,6 +548,21 @@ const rig = {};
   const skirt = cyl(0.34, 0.78, 1.15, MAT.dress, 18); skirt.position.y = -0.45; hips.add(skirt);
   const skirtTrim = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.045, 8, 28), MAT.dressTrim);
   skirtTrim.rotation.x = Math.PI / 2; skirtTrim.position.y = -1.0; hips.add(skirtTrim);
+  // cream apron panel + scalloped underskirt peeking at the hem
+  const apron = cyl(0.30, 0.54, 0.88, MAT.cream, 18);
+  apron.scale.set(0.66, 1, 0.42); apron.position.set(0, -0.48, 0.34); hips.add(apron);
+  const apronTrim = new THREE.Mesh(new THREE.TorusGeometry(0.40, 0.028, 8, 24), MAT.crimson);
+  apronTrim.rotation.x = Math.PI / 2; apronTrim.scale.set(0.92, 0.60, 1);
+  apronTrim.position.set(0, -0.90, 0.34); hips.add(apronTrim);
+  const pocket = box(0.20, 0.16, 0.03, MAT.crimson, 0.10, -0.62, 0.55); hips.add(pocket);
+  const pocketTrim = box(0.20, 0.035, 0.035, MAT.gilt, 0.10, -0.545, 0.55); hips.add(pocketTrim);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const scallop = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), MAT.cream);
+    scallop.scale.y = 0.62;
+    scallop.position.set(Math.sin(a) * 0.76, -1.06, Math.cos(a) * 0.76);
+    hips.add(scallop);
+  }
 
   const torso = new THREE.Group(); torso.position.y = 0.12; hips.add(torso); rig.torso = torso;
   const bodice = cyl(0.30, 0.40, 0.95, MAT.dress, 16); bodice.position.y = 0.48; torso.add(bodice);
@@ -356,6 +570,18 @@ const rig = {};
   sash.rotation.x = Math.PI / 2; sash.position.y = 0.08; torso.add(sash);
   const collar = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.07, 8, 20), MAT.cream);
   collar.rotation.x = Math.PI / 2; collar.position.y = 0.98; torso.add(collar);
+  // gilt bodice buttons, necklace, sash bow at the waist front
+  for (let i = 0; i < 4; i++) {
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), MAT.gilt);
+    btn.position.set(0, 0.82 - i * 0.19, 0.34 - i * 0.018); torso.add(btn);
+  }
+  const necklace = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 8, 20), MAT.gilt);
+  necklace.position.set(0, 0.94, 0.10); necklace.rotation.x = 1.15; torso.add(necklace);
+  for (const sx of [-1, 1]) {
+    const loop = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), MAT.dressTrim);
+    loop.scale.set(1.35, 0.62, 0.4); loop.rotation.z = sx * 0.45;
+    loop.position.set(sx * 0.16, 0.10, 0.36); torso.add(loop);
+  }
 
   const head = new THREE.Group(); head.position.y = 1.12; torso.add(head); rig.head = head;
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.34, 22, 18), MAT.skin);
@@ -377,12 +603,25 @@ const rig = {};
   const brim = cyl(0.34, 0.34, 0.045, MAT.teal, 20); hat.add(brim);
   const crown = cyl(0.19, 0.22, 0.30, MAT.teal, 16); crown.position.y = 0.16; hat.add(crown);
   const hatBand = cyl(0.225, 0.235, 0.08, MAT.gilt, 16); hatBand.position.y = 0.05; hat.add(hatBand);
+  const feather = cyl(0.012, 0.05, 0.46, MAT.crimson, 8);
+  feather.position.set(-0.20, 0.34, 0); feather.rotation.z = 0.55; hat.add(feather);
+  // painted mouth + hair bow: the face reads at play distance
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 8, 16, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xa63a4a, roughness: 0.7 }));
+  mouth.position.set(0, 0.20, 0.325); mouth.rotation.z = Math.PI; head.add(mouth);
+  for (const sx of [-1, 1]) {
+    const bowLoop = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), MAT.crimson);
+    bowLoop.scale.set(1.4, 0.6, 0.45); bowLoop.rotation.z = sx * 0.5;
+    bowLoop.position.set(-0.24 + sx * 0.11, 0.66, 0.16); head.add(bowLoop);
+  }
 
   function arm(side) { // side -1 left, +1 right
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.40, 0.88, 0); torso.add(shoulder);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), MAT.gilt);
     ball.castShadow = true; shoulder.add(ball);
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), MAT.dress);
+    puff.position.y = -0.10; puff.castShadow = true; shoulder.add(puff);
     const upper = cyl(0.085, 0.075, 0.72, MAT.dress, 10); upper.position.y = -0.36; shoulder.add(upper);
     const elbow = new THREE.Group(); elbow.position.y = -0.72; shoulder.add(elbow);
     const eball = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 10), MAT.gilt);
@@ -401,7 +640,12 @@ const rig = {};
     const thigh = cyl(0.10, 0.085, 0.78, MAT.cream, 10); thigh.position.y = -0.39; hip.add(thigh);
     const knee = new THREE.Group(); knee.position.y = -0.78; hip.add(knee);
     const shin = cyl(0.08, 0.065, 0.74, MAT.cream, 10); shin.position.y = -0.37; knee.add(shin);
+    for (let i = 0; i < 3; i++) { // striped stocking rings
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.082 - i * 0.006, 0.020, 8, 16), MAT.crimson);
+      ring.rotation.x = Math.PI / 2; ring.position.y = -0.18 - i * 0.20; knee.add(ring);
+    }
     const shoe = box(0.16, 0.10, 0.34, MAT.crimson, 0, -0.78, 0.08); knee.add(shoe);
+    const buckle = box(0.09, 0.05, 0.03, MAT.gilt, 0, -0.74, 0.26); knee.add(buckle);
     return { hip, knee };
   }
   const lL = leg(-1), lR = leg(1);
@@ -713,7 +957,7 @@ function refreshSystems() {
         pips += `<span class="wear-pip${n < state.wear.pulls[i] ? ' used' : ''}"></span>`;
       }
       $('peg-wear-' + i).innerHTML = pips
-        + (frayed ? '<span class="peg-frayed-text">frayed · wax W</span>' : '');
+        + (frayed ? '<span class="peg-frayed-text">frayed · wax</span>' : '');
     }
   });
   $('pegbar').classList.toggle('wax-mode', waxMode);
@@ -902,6 +1146,11 @@ function buildSceneCards() {
     wrapEl.appendChild(b);
   });
   const struck = Object.keys(save.best).length;
+  const totalBest = Object.values(save.best).reduce((s, b) => s + b.score, 0);
+  const ranks = Object.values(save.best).map((b) => b.rank).join(' ');
+  $('menu-stats').textContent = struck
+    ? `Tonight's takings — ${totalBest} pts across ${struck} struck scene${struck === 1 ? '' : 's'}${ranks ? ` · ranks ${ranks}` : ''}.`
+    : 'Tonight\'s takings — the box office waits on your first bow.';
   $('menu-progress').textContent = struck
     ? `Playbill — ${struck} scene${struck === 1 ? '' : 's'} struck. The strings remember.`
     : 'Playbill — no scenes struck yet. The strings are yours.';
@@ -1024,6 +1273,7 @@ if (levelParam >= 1 && levelParam <= SCENES.length) {
 
 // ---------- loop ----------
 let lastT = performance.now();
+let lookX = 1.18;
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
@@ -1073,8 +1323,13 @@ function animate(now) {
     fold.position.x = u.baseX + u.sx * Math.sin(now * 0.004 + u.i) * 0.07 * flourish;
   }
   for (const head of audienceHeads) {
-    head.position.y = head.userData.baseY
-      + Math.abs(Math.sin(now * 0.009 + head.userData.i * 1.3)) * 0.17 * flourish;
+    const dy = Math.abs(Math.sin(now * 0.009 + head.userData.i * 1.3)) * 0.17 * flourish;
+    head.position.y = head.userData.baseY + dy;
+    if (head.userData.shoulders) head.userData.shoulders.position.y = head.userData.baseY - 0.42 + dy;
+    if (head.userData.hat) head.userData.hat.position.y = head.userData.baseY
+      + (head.userData.i % 3 === 0 ? 0.48 : 0.16) + dy;
+    if (head.userData.brim) head.userData.brim.position.y = head.userData.baseY
+      + (head.userData.i % 3 === 0 ? 0.28 : 0.17) + dy;
   }
   // Candle burn-down in the world: footlights dim as moves spend.
   const candleTarget = (screen === 'playing' || screen === 'paused') && state
@@ -1089,6 +1344,12 @@ function animate(now) {
   const dust = stage.getObjectByName('dust');
   if (dust) dust.rotation.y = now * 0.000012;
   foot.intensity = (26 + Math.sin(now * 0.011) * 2.4) * candleRatio * (1 + flourish * 1.15);
+  spot.intensity = 55 * (0.55 + 0.45 * candleRatio) * (1 + flourish * 0.5);
+  const beamMesh = stage.getObjectByName('beam');
+  if (beamMesh) beamMesh.material.opacity = 0.018 + 0.022 * candleRatio + flourish * 0.035;
+  for (const glow of footGlows) {
+    glow.material.opacity = 0.30 + 0.45 * candleRatio + flourish * 0.25;
+  }
   // camera: gentle menu drift + trauma shake
   trauma = Math.max(0, trauma - dt * 1.6);
   const shakeAmp = settings.shake ? trauma * trauma * 0.22 : 0;
@@ -1101,7 +1362,9 @@ function animate(now) {
   camera.position.z += (pushZ - camera.position.z) * Math.min(1, dt * 1.8);
   camera.position.y += ((camera.aspect < 0.85 ? 3.6 : 3.1) - camera.position.y) * 0.08
     + (Math.random() - 0.5) * shakeAmp;
-  camera.lookAt(0, 3.0, 0);
+  lookX += ((screen === 'menu' && camera.aspect >= 0.85 ? 1.18 : 0) - lookX)
+    * Math.min(1, dt * 2.4);
+  camera.lookAt(lookX, 3.0, 0);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(animate);

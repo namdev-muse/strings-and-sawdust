@@ -1,4 +1,4 @@
-/* Strings & Sawdust v0.4.0 — playbill UI kit: velvet crimson,
+/* Strings & Sawdust v0.5.0 — playbill UI kit: velvet crimson,
    gilt brass, cue-card cream, painted teal. Custom-authored for
    this game; nothing framework-default. */
 :root {
@@ -288,3 +288,68 @@ body.high-contrast #cuecard { background: #fff6e0; }
   animation: bowPulse 0.9s ease-in-out infinite alternate; }
 .scene-card .card-systems { flex-basis: 100%; font-variant: small-caps;
   letter-spacing: 0.08em; color: var(--crimson); font-weight: bold; }
+
+/* M5 PEAK menu + UI kit: the playbill splits into two gilt plates
+   and the dancing marionette holds centre stage between them —
+   the live scene is the menu, not a backdrop behind a panel. */
+.panel-menu { max-width: 1220px; background: transparent; border: none;
+  box-shadow: none; padding: 6px; overflow: visible; }
+.menu-cols { gap: clamp(150px, 17vw, 240px); align-items: stretch; }
+.menu-left, .menu-right {
+  background: linear-gradient(180deg, rgba(58,18,28,0.92), rgba(30,10,16,0.94));
+  border: 2px solid var(--gilt); border-radius: 10px; padding: 20px 24px;
+  box-shadow: 0 14px 44px rgba(0,0,0,0.65), inset 0 0 0 1px rgba(201,162,39,0.35),
+    inset 0 0 42px rgba(122,31,43,0.35);
+  backdrop-filter: blur(2px); }
+.menu-left { flex: 0 1 400px; transform: rotate(-0.6deg); }
+.menu-right { flex: 0 1 520px; transform: rotate(0.4deg); }
+h1 { font-size: 52px; letter-spacing: 0.01em;
+  text-shadow: 0 2px 0 var(--gilt), 0 4px 0 var(--crimson-deep), 0 8px 22px rgba(0,0,0,0.75); }
+.title-stencil { border-bottom: 1px solid rgba(201,162,39,0.55); padding-bottom: 6px; }
+.btn-primary { position: relative; overflow: hidden;
+  background: linear-gradient(180deg, #b03a4c, var(--crimson) 55%, var(--crimson-deep)); }
+.btn-primary::after { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,233,168,0.35) 50%, transparent 65%);
+  transform: translateX(-120%); animation: btnSheen 3.6s ease-in-out infinite; pointer-events: none; }
+@keyframes btnSheen { 0%, 55% { transform: translateX(-120%); }
+  85%, 100% { transform: translateX(120%); } }
+.scene-card:hover:not(:disabled) { border-color: var(--gilt);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.5); }
+/* cue card: printed paper with a gilt inner rule */
+#cuecard { background:
+    repeating-linear-gradient(0deg, rgba(122,31,43,0.035) 0 2px, transparent 2px 26px),
+    linear-gradient(180deg, #f8eed4, #ecd9ae);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.5), inset 0 0 0 3px rgba(201,162,39,0.45); }
+.hud-plate { box-shadow: 0 4px 18px rgba(0,0,0,0.55),
+  inset 0 0 0 1px rgba(201,162,39,0.35), inset 0 0 26px rgba(122,31,43,0.45); }
+.peg-btn { background:
+    repeating-linear-gradient(90deg, rgba(0,0,0,0.07) 0 2px, transparent 2px 14px),
+    linear-gradient(180deg, #7a5230, #4e3018); }
+.peg-btn.frayed { background:
+    repeating-linear-gradient(90deg, rgba(0,0,0,0.16) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, #8a4526, #54250f); }
+.peg-frayed-text { font-size: 11px; font-weight: bold; letter-spacing: 0.04em; }
+.wear-pip { width: 11px; height: 11px; }
+.intro { text-shadow: 0 2px 0 var(--crimson-deep), 0 4px 18px #000, 0 0 34px rgba(255,190,90,0.45); }
+@media (max-width: 1100px) {
+  .menu-cols { gap: 18px; }
+  .menu-left, .menu-right { transform: none; }
+}
+@media (max-width: 900px) {
+  .panel-menu { max-height: 96vh; overflow-y: auto; }
+  .menu-left, .menu-right { flex: none; padding: 16px 18px; }
+  h1 { font-size: 42px; }
+}
+
+.menu-left { display: flex; flex-direction: column; }
+.menu-stats { margin-top: 16px; padding-top: 12px; line-height: 1.5;
+  border-top: 1px solid rgba(201,162,39,0.45); color: var(--cream-dim); font-style: italic; }
+.menu-ornament { margin-top: auto; padding-top: 14px; text-align: center;
+  color: var(--gilt); letter-spacing: 0.4em; }
+/* plates scroll internally when a full playbill outgrows the frame */
+.menu-left, .menu-right { max-height: 94vh; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--gilt) rgba(38,14,20,0.6); }
+.scene-cards { gap: 4px; }
+.scene-card { padding: 4px 9px; }
+.scene-card .card-name { font-size: 14px; }
+.act-heading { padding: 2px 0 1px; }
