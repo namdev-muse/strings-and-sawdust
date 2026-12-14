@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.3.0 — smoke tests for the pure sim.
+// Strings & Sawdust v0.3.1 — smoke tests for the pure sim.
 // Run: node tests/smoke.js
 import {
   VERSION, JOINTS, PEGS, SCENES, createState, applyPeg, applyBow,
@@ -13,7 +13,7 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.2.0', VERSION === '0.3.0');
+check('version is 0.2.0', VERSION === '0.3.1');
 check('nine joints', JOINTS.length === 9);
 check('nine pegs', PEGS.length === 9);
 check('twelve scenes at M2', SCENES.length === 12);
