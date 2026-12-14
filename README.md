@@ -58,6 +58,10 @@ npm run screenshots   # README / scorecard captures
 
 ## Version
 
+v0.3.1 — live-playtest legibility fixes: denial toast moved clear
+of the HUD, applause/pose pops outlined to read on the backdrop,
+round gilt petals.
+
 v0.3.0 — M3 feel & juice: staggered overshoot pose springs,
 vibrating gilt strings, per-peg pluck voices + matched-joint
 chime ladder, bow flourish (curtain sway, applause, footlight

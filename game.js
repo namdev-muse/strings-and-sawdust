@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.3.0 — feel & juice pass — a marionette pose puzzle.
+// Strings & Sawdust v0.3.1 — feel & juice pass — a marionette pose puzzle.
 // Three.js 0.160.0 via CDN import map, no build step.
 // Pull a peg, strike the cue pose, take a bow.
 import * as THREE from 'three';
@@ -288,8 +288,19 @@ let pCursor = 0;
 const pGeo = new THREE.BufferGeometry();
 pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
 pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const petalTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.55, 'rgba(255,255,255,0.9)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
 const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({
-  size: 0.11, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false }));
+  size: 0.16, map: petalTex, vertexColors: true, transparent: true,
+  opacity: 0.95, depthWrite: false }));
 particles.frustumCulled = false; scene.add(particles);
 const _c = new THREE.Color();
 function spawnBurst(x, y, z, n, hex, spread = 1.6, up = 2.2) {
