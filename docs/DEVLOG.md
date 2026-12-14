@@ -1,5 +1,31 @@
 # Strings & Sawdust — devlog
 
+## v0.3.0 — M3 feel & juice (2026-12-15)
+
+- Every pull now reads as three events: the pulled joint leads,
+  the lifted joint follows, the counter-string falls last, each
+  on its own easeOutBack spring overshooting its notch. The
+  three strings vibrate as standing waves and glow gilt while
+  they sing; the peg dips, the control bar tilts toward the
+  pull, joint balls pop, heavy pegs shake loose a puff of dust.
+- Sound: per-peg plucked-string voices (pitch sag, pick
+  transient, low body thump on the heavy torso/leg/twist pegs),
+  a chime ladder that climbs as joints strike the cue, a soft
+  slip tone when a joint falls off, and the waltz gains a
+  harmony line at 5/9 joints and a music-box sparkle at 8/9.
+- The bow is a flourish: curtain sway, bouncing audience
+  silhouettes, footlight flare, gilt-petal bursts, applause
+  pops and claps, and a slow camera push-in as the pose
+  assembles. A wrong bow wiggles the cue card and bow button
+  and shakes the marionette's head — denial you can see.
+- Candle HUD: a wax candle burns down with the move budget
+  (flame shrinks and reddens under 4 moves), and the stage
+  footlights dim in step. HUD par now reads "par N with bow".
+- Idle states: the marionette dances gently on the menu,
+  breathes and sways when left waiting mid-scene, and slumps
+  on her strings when the candles die.
+- Peg sub-labels no longer wrap ("↑ForeR ↓ArmL", one line).
+
 ## v0.2.0 — M2 level craft (2026-12-15)
 
 - 12 scenes in four acts (Village Green, Fairground, Winter
