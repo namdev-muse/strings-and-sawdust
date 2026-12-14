@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.4.1 — headless render check: menu renders,
+// Strings & Sawdust v0.5.0 — headless render check: menu renders,
 // a scene starts, pegs pull, a wrong bow is named, the solver line
 // wins scene 1, the bound depth systems (wear gauge + wax flow,
 // strain gauge, cue countdown + flip) work through the hooks,
@@ -24,7 +24,7 @@ try {
   const { page } = game;
   await game.goto('');
   let inf = await page.evaluate(() => window.__strings.info());
-  check('menu renders at v0.4.1', inf.version === '0.4.1' && inf.screen === 'menu');
+  check('menu renders at v0.5.0', inf.version === '0.5.0' && inf.screen === 'menu');
   check('menu screenshot', await game.shot(path.join(SHOTS, 'menu.png')));
 
   await page.evaluate(() => window.__strings.startLevel(1));
@@ -59,7 +59,8 @@ try {
   check('music lift tracks matched joints', inf.musicLift === 9, inf.musicLift);
   check('pose-struck screenshot', await game.shot(path.join(SHOTS, 'pose-struck.png')));
   await page.evaluate(() => window.__strings.bow());
-  await page.waitForTimeout(1600);
+  await page.waitForFunction(() => window.__strings.info().screen === 'complete',
+    null, { timeout: 20000 });
   inf = await page.evaluate(() => window.__strings.info());
   check('bow wins scene 1 at par', inf.status === 'won' && inf.moves === 9 && inf.rank === 'S');
   check('complete screen shows', inf.screen === 'complete');
@@ -157,7 +158,8 @@ try {
   inf = await page.evaluate(() => window.__strings.info());
   check('second cue pose struck', inf.matched === 9, inf.matched);
   await page.evaluate(() => window.__strings.bow());
-  await page.waitForTimeout(1600);
+  await page.waitForFunction(() => window.__strings.info().screen === 'complete',
+    null, { timeout: 20000 });
   inf = await page.evaluate(() => window.__strings.info());
   check('bow wins scene 10 at par', inf.status === 'won' && inf.moves === 13 && inf.rank === 'S',
     JSON.stringify({ status: inf.status, moves: inf.moves, rank: inf.rank }));
