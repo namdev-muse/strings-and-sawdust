@@ -1,4 +1,4 @@
-/* Strings & Sawdust v0.2.0 — playbill UI kit: velvet crimson,
+/* Strings & Sawdust v0.3.0 — playbill UI kit: velvet crimson,
    gilt brass, cue-card cream, painted teal. Custom-authored for
    this game; nothing framework-default. */
 :root {
@@ -33,7 +33,24 @@ body { font-family: var(--serif); color: var(--cream); }
   box-shadow: 0 4px 18px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(201,162,39,0.35);
   font-size: 15px; white-space: nowrap; }
 #hud-scene { font-variant: small-caps; letter-spacing: 0.06em; color: var(--cream-dim); }
+#hud-candle { display: inline-flex; align-items: flex-end; gap: 7px; }
 #hud-moves-left { font-size: 30px; font-weight: bold; color: var(--gilt-bright); line-height: 1; }
+#hud-candle.low #hud-moves-left { color: #ff9a5e; }
+.candle { position: relative; display: inline-block; width: 13px; height: 32px;
+  border: 1.5px solid var(--gilt); border-radius: 2px 2px 3px 3px;
+  background: rgba(20,10,16,0.65); overflow: visible; }
+#candle-wax { position: absolute; left: 0; right: 0; bottom: 0; height: 100%;
+  background: linear-gradient(180deg, #f6ead0, #d9b878); border-radius: 0 0 2px 2px;
+  transition: height 0.45s ease; }
+#candle-flame { position: absolute; left: 50%; top: -11px; width: 9px; height: 13px;
+  margin-left: -4.5px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(circle at 50% 72%, #fff3cf 0 22%, #ffc46b 48%, #e07b2e 100%);
+  transform-origin: 50% 100%; animation: flameFlicker 0.55s ease-in-out infinite alternate; }
+@keyframes flameFlicker { from { transform: scale(1, 1) rotate(-2.5deg); }
+  to { transform: scale(0.86, 1.14) rotate(2.5deg); } }
+#hud-candle.low #candle-flame { height: 9px; top: -8px;
+  background: radial-gradient(circle at 50% 72%, #ffe2b0 0 18%, #ff9a5e 52%, #b33a1e 100%); }
+#hud-candle.out #candle-flame { display: none; }
 #hud-moves, #hud-matched { color: var(--cream); }
 #hud-score { margin-left: auto; color: var(--gilt-bright); font-weight: bold; }
 .gilt-btn { background: none; border: 1px solid var(--gilt); color: var(--gilt-bright);
@@ -57,6 +74,24 @@ body { font-family: var(--serif); color: var(--cream); }
 .cue-row .cue-name { width: 52px; font-variant: small-caps; }
 .cue-row .cue-stamp { margin-left: auto; color: var(--teal); font-weight: bold; width: 16px; text-align: center; }
 .cue-row.matched .cue-name { color: var(--teal); font-weight: bold; }
+.cue-row.stamp-pop .cue-stamp { animation: stampPop 0.45s cubic-bezier(0.2,1.8,0.4,1); }
+.cue-row.stamp-pop { animation: rowGlow 0.6s ease-out; }
+@keyframes stampPop { from { transform: scale(2.4) rotate(-18deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes rowGlow { from { background: rgba(201,162,39,0.45); } to { background: transparent; } }
+.wiggle { animation: denialWiggle 0.38s ease-in-out; }
+@keyframes denialWiggle { 0%,100% { transform: translateX(0); }
+  20% { transform: translateX(-5px) rotate(-0.6deg); }
+  45% { transform: translateX(5px) rotate(0.6deg); }
+  70% { transform: translateX(-3px); } }
+#cuecard.wiggle { animation: denialWiggleCard 0.38s ease-in-out; }
+@keyframes denialWiggleCard { 0%,100% { transform: rotate(-1deg) translateX(0); }
+  20% { transform: rotate(-1.8deg) translateX(-5px); }
+  45% { transform: rotate(-0.2deg) translateX(5px); }
+  70% { transform: rotate(-1.4deg) translateX(-3px); } }
+.peg-btn.pulled { animation: pegPull 0.34s ease-out; }
+@keyframes pegPull { 0% { transform: translateY(5px) scale(0.96); }
+  55% { transform: translateY(-6px) scale(1.03); } 100% { transform: translateY(0); } }
 .pips { display: flex; gap: 5px; }
 .pip { width: 17px; height: 17px; flex: none; border-radius: 50%; border: 2px solid rgba(90,58,34,0.45);
   position: relative; }
@@ -86,7 +121,7 @@ body { font-family: var(--serif); color: var(--cream); }
 .peg-btn:active { transform: translateY(1px); }
 .peg-btn .peg-num { display: block; font-size: 19px; font-weight: bold; color: var(--gilt-bright); }
 .peg-btn .peg-name { display: block; font-size: 12px; font-variant: small-caps; }
-.peg-btn .peg-couple { display: block; font-size: 11.5px; color: var(--cream-dim); margin-top: 2px; line-height: 1.25; }
+.peg-btn .peg-couple { display: block; font-size: 11px; color: var(--cream-dim); margin-top: 2px; line-height: 1.25; white-space: nowrap; }
 #btn-bow { padding: 0 22px; white-space: nowrap; cursor: pointer; font-family: var(--serif); font-size: 18px;
   font-variant: small-caps; letter-spacing: 0.05em; color: var(--cream);
   background: linear-gradient(180deg, #9c2b3c, var(--crimson-deep));
@@ -112,8 +147,10 @@ body { font-family: var(--serif); color: var(--cream); }
 .pops { position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
 .pop { position: absolute; font-weight: bold; color: var(--gilt-bright);
   text-shadow: 0 2px 6px #000; animation: popRise 1.1s ease-out forwards; }
-@keyframes popRise { from { opacity: 1; transform: translateY(0) scale(0.8); }
-  to { opacity: 0; transform: translateY(-64px) scale(1.15); } }
+@keyframes popRise { 0% { opacity: 0; transform: translateY(8px) scale(0.8); }
+  14% { opacity: 1; transform: translateY(0) scale(1.06); }
+  62% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-64px) scale(1.15); } }
 
 /* Overlays / panels */
 .overlay { position: fixed; inset: 0; z-index: 30; display: none; align-items: center;

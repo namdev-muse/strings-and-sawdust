@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.2.0 — a marionette pose puzzle.
+// Strings & Sawdust v0.3.0 — feel & juice pass — a marionette pose puzzle.
 // Three.js 0.160.0 via CDN import map, no build step.
 // Pull a peg, strike the cue pose, take a bow.
 import * as THREE from 'three';
@@ -22,7 +22,7 @@ if (params.get('unlock') === '1') save.unlocked = SCENES.length;
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ } }
 
 // ---------- audio: plucked strings + a music-box waltz ----------
-let audioCtx = null, masterGain = null, musicTimer = null, musicStep = 0;
+let audioCtx = null, masterGain = null, musicTimer = null, musicStep = 0, musicLift = 0;
 function ensureAudio() {
   if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
   try {
@@ -42,8 +42,63 @@ function tone(freq, dur = 0.25, type = 'triangle', vol = 0.2, when = 0) {
   osc.connect(g); g.connect(masterGain); osc.start(t); osc.stop(t + dur + 0.02);
 }
 const PEG_NOTES = [262, 294, 330, 349, 392, 440, 494, 523, 587];
-function sfxPeg(peg) { if (settings.sfx) { tone(PEG_NOTES[peg], 0.5, 'triangle', 0.22); tone(PEG_NOTES[peg] * 2, 0.18, 'sine', 0.06); } }
-function sfxDeny() { if (settings.sfx) tone(110, 0.22, 'square', 0.08); }
+const HEAVY = new Set([1, 6, 7, 8]); // torso / legs / twist strings
+let noiseBuf = null;
+function noiseBurst(dur, freq, vol, when = 0, q = 1.1) {
+  if (!audioCtx || settings.muted) return;
+  if (!noiseBuf) {
+    noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.5, audioCtx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = audioCtx.currentTime + when;
+  const src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
+  const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass';
+  bp.frequency.value = freq; bp.Q.value = q;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(bp); bp.connect(g); g.connect(masterGain);
+  src.start(t); src.stop(t + dur + 0.02);
+}
+// A plucked string voice: pitch sags a hair as it decays, a bright
+// pick transient on top, and a low body thump on the heavy pegs.
+function pluck(freq, vol = 0.22, heavy = false) {
+  if (!audioCtx || settings.muted || !settings.sfx) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq * 1.012, t);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.994, t + 0.5);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + (heavy ? 0.95 : 0.65));
+  osc.connect(g); g.connect(masterGain); osc.start(t); osc.stop(t + 1.0);
+  tone(freq * 2, 0.22, 'sine', vol * 0.28);
+  tone(freq * 3, 0.09, 'sine', vol * 0.10);
+  noiseBurst(0.05, freq * 4, 0.05, 0, 2.5);
+  if (heavy) tone(freq / 2, 0.8, 'sine', vol * 0.55);
+}
+function sfxPeg(peg) { pluck(PEG_NOTES[peg], HEAVY.has(peg) ? 0.26 : 0.21, HEAVY.has(peg)); }
+// Matched joints climb a chime ladder — the pose audibly assembles.
+const CHIME_LADDER = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568];
+function sfxChime(matched, delay = 0) {
+  if (!settings.sfx) return;
+  const f = CHIME_LADDER[Math.max(0, Math.min(8, matched - 1))];
+  tone(f, 0.55, 'sine', 0.14, delay);
+  tone(f * 2, 0.3, 'sine', 0.05, delay);
+}
+function sfxSlip() { if (settings.sfx) tone(330, 0.3, 'sine', 0.07); }
+function sfxDeny() {
+  if (!settings.sfx) return;
+  tone(110, 0.22, 'square', 0.08); tone(98, 0.3, 'square', 0.07, 0.11);
+  noiseBurst(0.09, 240, 0.10, 0, 1.4);
+}
+function sfxApplause() {
+  if (!settings.sfx) return;
+  for (let i = 0; i < 26; i++) {
+    noiseBurst(0.07, 1100 + (i % 5) * 260, 0.05 + (i % 3) * 0.02, i * 0.055 + (i % 4) * 0.017, 0.9);
+  }
+}
 function sfxBow() { if (settings.sfx) [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.7, 'triangle', 0.18, i * 0.09)); }
 function sfxLose() { if (settings.sfx) [392, 330, 262].forEach((f, i) => tone(f, 0.55, 'sine', 0.16, i * 0.22)); }
 const WALTZ = [262, 330, 392, 349, 440, 523, 392, 494, 587, 440, 523, 659];
@@ -52,7 +107,13 @@ function startMusic() {
   if (!settings.music) return;
   musicTimer = setInterval(() => {
     if (!audioCtx || settings.muted || document.hidden) return;
-    tone(WALTZ[musicStep % WALTZ.length], 0.6, 'sine', 0.045);
+    // Music lift: as joints strike, the waltz gains a harmony line,
+    // then a music-box sparkle octave near the full pose.
+    const lift = musicLift;
+    const base = WALTZ[musicStep % WALTZ.length];
+    tone(base, 0.6, 'sine', 0.032 + lift * 0.0045);
+    if (lift >= 5 && musicStep % 2 === 0) tone(base * 1.5, 0.55, 'sine', 0.026);
+    if (lift >= 8) tone(base * 2, 0.4, 'triangle', 0.022, 0.14);
     musicStep++;
   }, 420);
 }
@@ -144,6 +205,7 @@ function backdropTexture() {
 
 // ---------- the stage ----------
 const stage = new THREE.Group(); scene.add(stage);
+const curtainFolds = [], audienceHeads = [], footFlames = [];
 {
   // floorboards
   for (let i = 0; i < 13; i++) {
@@ -165,7 +227,8 @@ const stage = new THREE.Group(); scene.add(stage);
       const fold = cyl(0.30, 0.42, 7.0, i % 2 ? MAT.crimson : MAT.crimsonDeep, 10);
       fold.position.set(sx * (5.55 - i * 0.34), 3.6, -0.15 + (i % 2) * 0.16);
       fold.rotation.z = sx * 0.05;
-      stage.add(fold);
+      fold.userData = { baseX: fold.position.x, baseZ: fold.rotation.z, sx, i };
+      stage.add(fold); curtainFolds.push(fold);
     }
     const tie = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.09, 8, 20), MAT.gilt);
     tie.position.set(sx * 5.15, 2.1, 0.1); tie.rotation.x = Math.PI / 2.4; stage.add(tie);
@@ -177,14 +240,13 @@ const stage = new THREE.Group(); scene.add(stage);
   const crest = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), MAT.gilt);
   crest.position.set(0, 8.35, -0.6); crest.castShadow = true; stage.add(crest);
   // footlights: brass cups + flame spheres
-  window.__flames = [];
   for (let i = 0; i < 9; i++) {
     const x = -4.8 + i * 1.2;
     const cup = cyl(0.09, 0.16, 0.22, MAT.gilt, 10); cup.position.set(x, 0.11, 4.9); stage.add(cup);
     const flame = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8),
       new THREE.MeshBasicMaterial({ color: 0xffc46b }));
     flame.position.set(x, 0.34, 4.9); flame.scale.y = 1.7; stage.add(flame);
-    window.__flames.push(flame);
+    footFlames.push(flame);
   }
   // side flats: painted trees
   for (const sx of [-1, 1]) {
@@ -200,7 +262,8 @@ const stage = new THREE.Group(); scene.add(stage);
   for (let i = 0; i < 11; i++) {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), MAT.dark);
     head.position.set(-5.6 + i * 1.12, -0.55 + ((i * 29) % 3) * 0.09, 7.6);
-    stage.add(head);
+    head.userData = { baseY: head.position.y, i };
+    stage.add(head); audienceHeads.push(head);
     const hat = cyl(0.36, 0.38, 0.1, MAT.dark, 12);
     hat.position.copy(head.position); hat.position.y += 0.3; stage.add(hat);
   }
@@ -212,6 +275,47 @@ const stage = new THREE.Group(); scene.add(stage);
   const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
     color: 0xffd9a0, size: 0.035, transparent: true, opacity: 0.55 }));
   dust.name = 'dust'; stage.add(dust);
+}
+
+// Pooled burst particles: gilt petals on the bow, sawdust puffs on
+// a hard pull. One Points cloud, vertex colours, no per-frame alloc.
+const P_COUNT = 260;
+const pPos = new Float32Array(P_COUNT * 3).fill(-40);
+const pCol = new Float32Array(P_COUNT * 3);
+const pVel = new Float32Array(P_COUNT * 3);
+const pLife = new Float32Array(P_COUNT);
+let pCursor = 0;
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({
+  size: 0.11, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false }));
+particles.frustumCulled = false; scene.add(particles);
+const _c = new THREE.Color();
+function spawnBurst(x, y, z, n, hex, spread = 1.6, up = 2.2) {
+  _c.setHex(hex);
+  for (let k = 0; k < n; k++) {
+    const i = pCursor; pCursor = (pCursor + 1) % P_COUNT;
+    pPos.set([x + (Math.random()-0.5)*0.9, y + (Math.random()-0.5)*0.5, z + (Math.random()-0.5)*0.5], i * 3);
+    pVel.set([(Math.random() - 0.5) * spread, up * (0.5 + Math.random() * 0.8),
+      (Math.random() - 0.5) * spread], i * 3);
+    pCol.set([_c.r, _c.g, _c.b], i * 3);
+    pLife[i] = 0.9 + Math.random() * 0.9;
+  }
+  pGeo.attributes.color.needsUpdate = true;
+}
+function updateParticles(dt) {
+  for (let i = 0; i < P_COUNT; i++) {
+    if (pLife[i] <= 0) continue;
+    pLife[i] -= dt;
+    if (pLife[i] <= 0) { pPos[i * 3 + 1] = -40; continue; }
+    pVel[i * 3 + 1] -= 2.6 * dt;               // petals flutter down
+    pVel[i * 3] *= (1 - 1.4 * dt); pVel[i * 3 + 2] *= (1 - 1.4 * dt);
+    pPos[i * 3] += pVel[i * 3] * dt + Math.sin(pLife[i] * 9 + i) * 0.35 * dt;
+    pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt;
+    pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
+  }
+  pGeo.attributes.position.needsUpdate = true;
 }
 
 // ---------- the marionette ----------
@@ -308,26 +412,40 @@ const pegMeshes = [];
 const stringTargets = () => [
   rig.head, rig.torso, rig.handL, rig.foreL, rig.handR, rig.foreR, rig.kneeL, rig.kneeR, rig.hips,
 ];
+const STRING_SEG = 18;
 const stringLines = [];
-{
-  const mat = new THREE.LineBasicMaterial({ color: 0xf2e3c6, transparent: true, opacity: 0.75 });
-  for (let i = 0; i < 9; i++) {
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3));
-    const line = new THREE.Line(geo, mat); line.frustumCulled = false;
-    scene.add(line); stringLines.push(line);
-  }
+const stringEnergy = Array(9).fill(0); // pluck vibration, decays
+for (let i = 0; i < 9; i++) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',
+    new THREE.Float32BufferAttribute(new Float32Array((STRING_SEG + 1) * 3), 3));
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+    color: 0xf2e3c6, transparent: true, opacity: 0.75 }));
+  line.frustumCulled = false;
+  scene.add(line); stringLines.push(line);
 }
-const _v = new THREE.Vector3();
-function updateStrings() {
+const _top = new THREE.Vector3(), _bot = new THREE.Vector3();
+const STRING_REST = new THREE.Color(0xf2e3c6), STRING_HOT = new THREE.Color(0xffd98a);
+function updateStrings(now) {
   const targets = stringTargets();
   for (let i = 0; i < 9; i++) {
     const pos = stringLines[i].geometry.attributes.position;
-    pegMeshes[i].getWorldPosition(_v);
-    pos.setXYZ(0, _v.x, _v.y - 0.2, _v.z);
-    targets[i].getWorldPosition(_v);
-    pos.setXYZ(1, _v.x, _v.y + 0.1, _v.z);
+    pegMeshes[i].getWorldPosition(_top); _top.y -= 0.2;
+    targets[i].getWorldPosition(_bot); _bot.y += 0.1;
+    const e = stringEnergy[i];
+    for (let s = 0; s <= STRING_SEG; s++) {
+      const t = s / STRING_SEG;
+      // Standing wave: pinned at both ends, belly in the middle.
+      const wob = Math.sin(Math.PI * t) * Math.sin(now * 0.085 - t * 10 + i * 1.7) * e * 0.085;
+      pos.setXYZ(s,
+        _top.x + (_bot.x - _top.x) * t + wob,
+        _top.y + (_bot.y - _top.y) * t,
+        _top.z + (_bot.z - _top.z) * t + wob * 0.55);
+    }
     pos.needsUpdate = true;
+    const m = stringLines[i].material;
+    m.color.copy(STRING_REST).lerp(STRING_HOT, Math.min(1, e));
+    m.opacity = 0.75 + Math.min(1, e) * 0.25;
   }
 }
 
@@ -343,26 +461,35 @@ const POSE_ANGLES = {
   legR: [-0.48, -0.16, 0.16, 0.48],
   twist: [-0.42, -0.14, 0.14, 0.42],      // hips y
 };
-let displayedPose = Array(9).fill(0); // fractional, tweened
+let displayedPose = [1, 1, 2, 1, 2, 1, 1, 1, 2]; // menu pose, fractional
+let idleDance = 1, slumpAmt = 0, slumpTarget = 0, headShake = 0;
 function applyPoseToRig(pose, bowAmt = 0, sway = 0) {
   const a = (id, i) => {
     const table = POSE_ANGLES[id];
-    const f = Math.max(0, Math.min(3, pose[i]));
+    const f = pose[i]; // extrapolate past the ends: overshoot reads
+    if (f < 0) return table[0] + (table[1] - table[0]) * f;
+    if (f > 3) return table[3] + (table[3] - table[2]) * (f - 3);
     const lo = Math.floor(f), hi = Math.min(3, lo + 1);
     return table[lo] + (table[hi] - table[lo]) * (f - lo);
   };
-  rig.head.rotation.z = a('head', 0) + sway * 0.4;
-  rig.torso.rotation.x = a('torso', 1) + bowAmt * 0.85;
-  rig.armL.rotation.z = -a('armL', 2);
-  rig.foreL.rotation.z = -a('foreL', 3);
-  rig.armR.rotation.z = a('armR', 4);
-  rig.foreR.rotation.z = a('foreR', 5);
+  const now = performance.now();
+  const dance = idleDance; // 0 in play, 1 on the menu / long idle
+  const breathe = Math.sin(now * 0.0021) * 0.012 * (1 - slumpAmt);
+  rig.head.rotation.z = a('head', 0) + sway * 0.4
+    + Math.sin(now * 0.0016) * 0.07 * dance + headShake * Math.sin(now * 0.045) * 0.16;
+  rig.head.rotation.x = slumpAmt * 0.55 - bowAmt * 0.12;
+  rig.torso.rotation.x = a('torso', 1) + bowAmt * 0.85 + slumpAmt * 0.34 + breathe;
+  rig.armL.rotation.z = -a('armL', 2) + Math.sin(now * 0.0019) * 0.09 * dance + slumpAmt * 0.30;
+  rig.foreL.rotation.z = -a('foreL', 3) + Math.sin(now * 0.0019 + 1.2) * 0.07 * dance;
+  rig.armR.rotation.z = a('armR', 4) - Math.sin(now * 0.0019 + 0.6) * 0.09 * dance - slumpAmt * 0.30;
+  rig.foreR.rotation.z = a('foreR', 5) - Math.sin(now * 0.0019 + 1.8) * 0.07 * dance;
   rig.legL.rotation.x = a('legL', 6);
   rig.legR.rotation.x = a('legR', 7);
   rig.kneeL.rotation.x = Math.max(0, -a('legL', 6)) * 0.7;
   rig.kneeR.rotation.x = Math.max(0, -a('legR', 7)) * 0.7;
-  rig.hips.rotation.y = a('twist', 8);
-  puppet.position.y = Math.sin(performance.now() * 0.0016) * 0.05;
+  rig.hips.rotation.y = a('twist', 8) + Math.sin(now * 0.0013) * 0.05 * dance;
+  puppet.position.y = Math.sin(now * 0.0016) * 0.05 * (1 - slumpAmt)
+    + Math.abs(Math.sin(now * 0.0019)) * 0.07 * dance - slumpAmt * 0.20;
 }
 
 // ---------- game state / screens ----------
@@ -373,12 +500,35 @@ let busyUntil = 0;
 let bowAmt = 0, bowTarget = 0;
 let trauma = 0;
 let focusPeg = 0;
+let prevMatchedSet = null, lastActionAt = performance.now();
+let flourish = 0, candleRatio = 1;
+const pegDip = Array(9).fill(0), jointPop = Array(9).fill(0);
+let barTilt = 0;
 const tweens = [];
 
-function tweenPose(toPose, dur = 0.38) {
+// Each joint swings on its own spring: the pulled joint leads, the
+// lifted joint follows, the counter-string falls last — the three
+// strings read as three events, all inside half a second.
+function tweenPose(toPose, peg = -1, dur = 0.46) {
   tweens.length = 0;
-  tweens.push({ from: displayedPose.slice(), to: toPose.slice(), t: 0, dur });
-  busyUntil = performance.now() + dur * 1000 * 0.72;
+  const delayFor = (j) => {
+    if (peg < 0) return j * 0.02;
+    const p = PEGS[peg];
+    if (j === p.joint) return 0;
+    if (j === p.up) return 0.055;
+    if (j === p.down) return 0.11;
+    return 0.03;
+  };
+  for (let j = 0; j < 9; j++) {
+    if (displayedPose[j] === toPose[j]) continue;
+    tweens.push({ joint: j, from: displayedPose[j], to: toPose[j], t: -delayFor(j), dur });
+  }
+  busyUntil = performance.now() + (dur + 0.11) * 1000 * 0.66;
+}
+function wiggle(el) {
+  if (!el) return;
+  el.classList.remove('wiggle'); void el.offsetWidth; el.classList.add('wiggle');
+  setTimeout(() => el.classList.remove('wiggle'), 420);
 }
 function showScreen(name) {
   screen = name;
@@ -420,7 +570,8 @@ function flashScreen() {
 
 function pegLabel(i) {
   const p = PEGS[i];
-  return `↑${JOINTS[p.up].name} ↓${JOINTS[p.down].name}`;
+  const short = (n) => n.replace(' ', '');
+  return `↑${short(JOINTS[p.up].name)} ↓${short(JOINTS[p.down].name)}`;
 }
 function buildPegBar() {
   const row = $('peg-row'); row.innerHTML = '';
@@ -430,6 +581,7 @@ function buildPegBar() {
     b.setAttribute('aria-label', `Pull peg ${i + 1}, ${JOINTS[p.joint].name}, lifts ${JOINTS[p.up].name}, drops ${JOINTS[p.down].name}`);
     b.innerHTML = `<span class="peg-num">${i + 1}</span><span class="peg-name">${JOINTS[p.joint].name}</span><span class="peg-couple">${pegLabel(i)}</span>`;
     b.addEventListener('click', () => { ensureAudio(); pullPeg(i); });
+    b.addEventListener('mouseenter', () => { if (audioCtx) tone(PEG_NOTES[i] * 2, 0.08, 'sine', 0.018); });
     row.appendChild(b);
   });
 }
@@ -448,9 +600,14 @@ function refreshHUD() {
   if (!state) return;
   const sc = SCENES[sceneIdx];
   $('hud-scene').textContent = `Scene ${sc.id} — ${sc.name}`;
-  $('hud-moves-left').textContent = `🕯 ${state.budget - state.moves}`;
-  $('hud-moves').textContent = `Move ${state.moves} / ${state.budget} · par ${sc.par}`;
+  const left = state.budget - state.moves;
+  $('hud-moves-left').textContent = left;
+  $('candle-wax').style.height = Math.max(0, left / state.budget * 100) + '%';
+  $('hud-candle').classList.toggle('low', left <= 3 && left > 0);
+  $('hud-candle').classList.toggle('out', left <= 0);
+  $('hud-moves').textContent = `Move ${state.moves} / ${state.budget} · par ${sc.par + 1} with bow`;
   const matched = matchedCount(state.pose, state.target);
+  musicLift = state.status === 'playing' ? matched : 0;
   $('hud-matched').textContent = `Pose ${matched}/9`;
   $('hud-score').textContent = `${scoreFor(state)} pts`;
   $('hud-bar').style.width = (state.moves / state.budget * 100) + '%';
@@ -458,7 +615,12 @@ function refreshHUD() {
   $('hint').textContent = sc.hint;
   JOINTS.forEach((j, i) => {
     const isMatch = state.pose[i] === state.target[i];
-    $('cue-row-' + i).classList.toggle('matched', isMatch);
+    const row = $('cue-row-' + i);
+    if (isMatch && prevMatchedSet && !prevMatchedSet.has(i)) {
+      row.classList.remove('stamp-pop'); void row.offsetWidth;
+      row.classList.add('stamp-pop');
+    }
+    row.classList.toggle('matched', isMatch);
     $('stamp-' + i).textContent = isMatch ? '✓' : '';
     for (let n = 0; n < 4; n++) {
       const pip = $(`pip-${i}-${n}`);
@@ -466,6 +628,7 @@ function refreshHUD() {
       pip.classList.toggle('tgt', state.target[i] === n);
     }
   });
+  prevMatchedSet = new Set(JOINTS.map((j, i) => i).filter((i) => state.pose[i] === state.target[i]));
   $('btn-bow').classList.toggle('ready', isPoseMatch(state.pose, state.target) && state.status === 'playing');
   PEGS.forEach((p, i) => $('peg-btn-' + i).classList.toggle('focused', i === focusPeg));
 }
@@ -473,8 +636,10 @@ function refreshHUD() {
 function startScene(idx) {
   sceneIdx = Math.max(0, Math.min(SCENES.length - 1, idx));
   state = createState(SCENES[sceneIdx]);
-  displayedPose = Array(9).fill(0);
+  tweenPose(Array(9).fill(0));
   bowAmt = 0; bowTarget = 0; focusPeg = 0;
+  slumpTarget = 0; flourish = 0; prevMatchedSet = null;
+  lastActionAt = performance.now();
   showScreen('playing');
   refreshHUD();
   intro(`Scene ${SCENES[sceneIdx].id} — ${SCENES[sceneIdx].name}`);
@@ -482,9 +647,14 @@ function startScene(idx) {
 function endScene() {
   const sc = SCENES[sceneIdx];
   if (state.status === 'won') {
-    bowTarget = 1;
-    sfxBow(); flashScreen();
-    pop('APPLAUSE!', 50, 30, 42);
+    bowTarget = 1; flourish = 1;
+    sfxBow(); sfxApplause(); flashScreen();
+    pop('APPLAUSE!', 50, 28, 42);
+    setTimeout(() => pop('BRAVA!', 30, 36, 30), 260);
+    setTimeout(() => pop('ENCORE!', 70, 36, 30), 520);
+    spawnBurst(-1.6, 4.6, 1.2, 46, 0xe8c95a, 2.6, 2.6);
+    spawnBurst(1.6, 4.6, 1.2, 46, 0xf2e3c6, 2.6, 2.6);
+    spawnBurst(0, 5.4, 1.0, 40, 0x9c2b3c, 3.2, 2.2);
     const rank = rankFor(state), score = scoreFor(state);
     const prev = save.best[sc.id];
     if (!prev || score > prev.score) save.best[sc.id] = { score, rank };
@@ -497,7 +667,9 @@ function endScene() {
     $('btn-next').textContent = sceneIdx + 1 < SCENES.length ? 'Next scene' : 'Back to the playbill';
     setTimeout(() => { if (state && state.status === 'won') showScreen('complete'); }, 1250);
   } else if (state.status === 'lost') {
+    slumpTarget = 1;
     sfxLose();
+    spawnBurst(0, 0.4, 1.4, 26, 0xb08968, 2.2, 0.9);
     if (settings.shake) trauma = Math.min(1, trauma + 0.35);
     $('gameover-line').textContent =
       `Out of moves on ${sc.name} with ${matchedCount(state.pose, state.target)}/9 joints struck. Restage and plan the whole pose.`;
@@ -510,12 +682,26 @@ function pullPeg(i) {
   if (performance.now() < busyUntil) return { ok: false, reason: 'busy' };
   const before = matchedCount(state.pose, state.target);
   const res = applyPeg(state, i);
-  if (!res.ok) { toast(res.reason); sfxDeny(); return res; }
-  focusPeg = i;
+  if (!res.ok) {
+    toast(res.reason); sfxDeny(); wiggle($('peg-btn-' + i)); wiggle($('cuecard'));
+    headShake = 1; return res;
+  }
+  focusPeg = i; lastActionAt = performance.now();
   sfxPeg(i);
-  tweenPose(state.pose);
+  tweenPose(state.pose, i);
+  const p = PEGS[i];
+  stringEnergy[p.joint] = 1; stringEnergy[p.up] = Math.max(stringEnergy[p.up], 0.65);
+  stringEnergy[p.down] = Math.max(stringEnergy[p.down], 0.5);
+  pegDip[i] = 1; barTilt = (i - 4) * 0.016;
+  jointPop[p.joint] = 1; jointPop[p.up] = 0.8; jointPop[p.down] = 0.6;
+  const btn = $('peg-btn-' + i);
+  btn.classList.remove('pulled'); void btn.offsetWidth; btn.classList.add('pulled');
+  if (HEAVY.has(i)) spawnBurst((i - 4) * 0.5, 5.6, 0.9, 7, 0xd9c49a, 0.9, 0.5);
   const after = matchedCount(state.pose, state.target);
-  if (after > before) pop(`Pose ${after}/9`, 50 + (i - 4) * 4, 34, 26);
+  if (after > before) {
+    for (let k = before + 1; k <= after; k++) sfxChime(k, (k - before - 1) * 0.09);
+    pop(`Pose ${after}/9`, 50 + (i - 4) * 4, 34, 26);
+  } else if (after < before) sfxSlip();
   if (isPoseMatch(state.pose, state.target)) { pop('THE POSE — BOW!', 50, 26, 34); flashScreen(); }
   refreshHUD();
   if (state.status !== 'playing') endScene();
@@ -527,6 +713,7 @@ function takeBow() {
   const res = applyBow(state);
   if (res.won) { refreshHUD(); endScene(); return res; }
   toast(res.reason); sfxDeny();
+  wiggle($('cuecard')); wiggle($('btn-bow')); headShake = 1;
   if (settings.shake) trauma = Math.min(1, trauma + 0.18);
   refreshHUD();
   if (state.status !== 'playing') endScene();
@@ -565,7 +752,11 @@ function buildSceneCards() {
     ? `Playbill — ${struck} scene${struck === 1 ? '' : 's'} struck. The strings remember.`
     : 'Playbill — no scenes struck yet. The strings are yours.';
 }
-function toMenu() { bowTarget = 0; buildSceneCards(); showScreen('menu'); }
+function toMenu() {
+  bowTarget = 0; slumpTarget = 0; musicLift = 0;
+  tweenPose([1, 1, 2, 1, 2, 1, 1, 1, 2]);
+  buildSceneCards(); showScreen('menu');
+}
 
 // ---------- wiring ----------
 buildPegBar(); buildCueCard(); buildSceneCards();
@@ -660,38 +851,78 @@ let lastT = performance.now();
 function animate(now) {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-  // pose tweens with overshoot
+  // Per-joint pose tweens, easeOutBack overshoot past the notch.
   for (let i = tweens.length - 1; i >= 0; i--) {
     const tw = tweens[i]; tw.t += dt;
+    if (tw.t < 0) continue;
     const f = Math.min(1, tw.t / tw.dur);
-    const ease = 1 + 2.2 * Math.pow(f - 1, 3) + 1.2 * Math.pow(f - 1, 2); // easeOutBack-ish
-    for (let j = 0; j < 9; j++) {
-      // shortest wrap direction on the 4-notch wheel
-      let d = tw.to[j] - tw.from[j];
-      if (d > 2) d -= 4; if (d < -2) d += 4;
-      displayedPose[j] = tw.from[j] + d * ease;
-    }
-    if (f >= 1) { displayedPose = tw.to.slice(); tweens.splice(i, 1); }
+    const s = 1.9, u = f - 1;
+    const ease = 1 + (s + 1) * u * u * u + s * u * u;
+    let d = tw.to - tw.from; // shortest wrap on the 4-notch wheel
+    if (d > 2) d -= 4; if (d < -2) d += 4;
+    displayedPose[tw.joint] = tw.from + d * ease;
+    if (f >= 1) { displayedPose[tw.joint] = tw.to; tweens.splice(i, 1); }
   }
   bowAmt += (bowTarget - bowAmt) * Math.min(1, dt * 3.2);
+  slumpAmt += (slumpTarget - slumpAmt) * Math.min(1, dt * 2.4);
+  headShake = Math.max(0, headShake - dt * 2.6);
+  flourish = Math.max(0, flourish - dt * 0.32);
+  // Idle states: menu dance, a breathing wait in play, slump on loss.
+  const idleFor = (now - lastActionAt) / 1000;
+  const danceTarget = screen === 'menu' ? 1
+    : (screen === 'playing' && idleFor > 5 ? Math.min(0.55, (idleFor - 5) / 6) : 0);
+  idleDance += (danceTarget - idleDance) * Math.min(1, dt * 1.6);
   const sway = Math.sin(now * 0.0011) * 0.05;
   applyPoseToRig(displayedPose, bowAmt, sway);
-  barGroup.rotation.z = Math.sin(now * 0.0009) * 0.02;
+  // Joint pops + peg dips + bar tilt settle back to rest.
+  const popTargets = [rig.head, rig.torso, rig.armL, rig.foreL, rig.armR,
+    rig.foreR, rig.legL, rig.legR, rig.hips];
+  for (let j = 0; j < 9; j++) {
+    jointPop[j] = Math.max(0, jointPop[j] - dt * 3.4);
+    const sc = 1 + jointPop[j] * jointPop[j] * 0.10;
+    popTargets[j].scale.set(sc, sc, sc);
+    pegDip[j] = Math.max(0, pegDip[j] - dt * 3.8);
+    pegMeshes[j].position.y = -0.2 - pegDip[j] * pegDip[j] * 0.20;
+    stringEnergy[j] *= Math.exp(-dt * 3.1);
+  }
+  barTilt *= Math.exp(-dt * 3.2);
+  barGroup.rotation.z = Math.sin(now * 0.0009) * 0.02 + barTilt;
   barGroup.position.y = 6.35 + Math.sin(now * 0.0013) * 0.04;
-  updateStrings();
-  const flames = window.__flames || [];
-  flames.forEach((fl, i) => {
-    const s = 1 + Math.sin(now * 0.012 + i * 1.7) * 0.22;
+  updateStrings(now);
+  updateParticles(dt);
+  // Bow flourish: curtains sway, the audience bounces.
+  for (const fold of curtainFolds) {
+    const u = fold.userData;
+    fold.rotation.z = u.baseZ + Math.sin(now * 0.005 + u.i * 0.9) * 0.055 * flourish;
+    fold.position.x = u.baseX + u.sx * Math.sin(now * 0.004 + u.i) * 0.07 * flourish;
+  }
+  for (const head of audienceHeads) {
+    head.position.y = head.userData.baseY
+      + Math.abs(Math.sin(now * 0.009 + head.userData.i * 1.3)) * 0.17 * flourish;
+  }
+  // Candle burn-down in the world: footlights dim as moves spend.
+  const candleTarget = (screen === 'playing' || screen === 'paused') && state
+    ? 0.42 + 0.58 * Math.max(0, state.budget - state.moves) / state.budget
+    : (screen === 'gameover' ? 0.30 : 1);
+  candleRatio += (candleTarget - candleRatio) * Math.min(1, dt * 2.2);
+  footFlames.forEach((fl, i) => {
+    const s = (1 + Math.sin(now * 0.012 + i * 1.7) * 0.22)
+      * (0.55 + 0.45 * candleRatio) * (1 + flourish * 0.85);
     fl.scale.set(s, 1.7 * s, s);
   });
   const dust = stage.getObjectByName('dust');
   if (dust) dust.rotation.y = now * 0.000012;
-  foot.intensity = 26 + Math.sin(now * 0.011) * 2.4;
+  foot.intensity = (26 + Math.sin(now * 0.011) * 2.4) * candleRatio * (1 + flourish * 1.15);
   // camera: gentle menu drift + trauma shake
   trauma = Math.max(0, trauma - dt * 1.6);
   const shakeAmp = settings.shake ? trauma * trauma * 0.22 : 0;
   const drift = screen === 'menu' ? Math.sin(now * 0.00022) * 0.9 : 0;
   camera.position.x = drift + (Math.random() - 0.5) * shakeAmp;
+  // Slow push-in as the pose assembles; the bow lands close.
+  const pushZ = camera.aspect < 0.85 ? 16.5
+    : 11.5 - (screen === 'playing' || screen === 'complete' ? musicLift / 9 * 0.75 : 0)
+      - bowAmt * 0.35;
+  camera.position.z += (pushZ - camera.position.z) * Math.min(1, dt * 1.8);
   camera.position.y += ((camera.aspect < 0.85 ? 3.6 : 3.1) - camera.position.y) * 0.08
     + (Math.random() - 0.5) * shakeAmp;
   camera.lookAt(0, 3.0, 0);
@@ -716,6 +947,8 @@ window.__strings = {
     rank: state ? rankFor(state) : null,
     unlocked: save.unlocked,
     busy: performance.now() < busyUntil,
+    musicLift, flourish, candleRatio,
+    stringEnergy: Math.max(...stringEnergy),
   }),
   startLevel: (n) => startScene(n - 1),
   pullPeg: (i) => pullPeg(i),

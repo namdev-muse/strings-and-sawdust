@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.2.0 — pure simulation. No DOM, no canvas,
+// Strings & Sawdust v0.3.0 — pure simulation. No DOM, no canvas,
 // no Math.random: the same taps always strike the same pose.
 //
 // One readable verb: pull a string peg. Each of the nine pegs on
@@ -11,7 +11,7 @@
 // shows the target pose and stamps joints as they match, never
 // which pegs to pull (no oracle).
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 export const NOTCHES = 4;
 
 export const JOINTS = [

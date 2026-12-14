@@ -58,6 +58,13 @@ npm run screenshots   # README / scorecard captures
 
 ## Version
 
+v0.3.0 — M3 feel & juice: staggered overshoot pose springs,
+vibrating gilt strings, per-peg pluck voices + matched-joint
+chime ladder, bow flourish (curtain sway, applause, footlight
+flare, gilt petals), denial wiggle, candle burn-down HUD with
+dimming footlights, music lift as the pose assembles, idle
+dance / breathing / slump states.
+
 v0.2.0 — M2 level craft: 12 scenes in four acts, sawtooth pars
 8,10,13 | 9,12,14 | 11,13,15 | 12,14,16, locked playbill
 silhouettes, depth-system seeds planted in scene design.

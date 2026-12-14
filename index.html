@@ -6,7 +6,7 @@
 <title>Strings &amp; Sawdust — a marionette pose puzzle</title>
 <meta name="description" content="Strings & Sawdust: a 3D marionette pose puzzle. Pull the string pegs on the control bar, strike the exact pose on the cue card, and take your bow before the candles run out.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.2.0">
+<link rel="stylesheet" href="style.css?v=0.3.0">
 <script type="importmap">
 {
   "imports": {
@@ -25,8 +25,8 @@
 <div id="hud" class="hidden">
   <div class="hud-plate">
     <span id="hud-scene">Scene 1 — First Cue</span>
-    <span id="hud-moves-left" title="Moves left before the candles run out">🕯 11</span>
-    <span id="hud-moves">Move 0 / 11 · par 8</span>
+    <span id="hud-candle" title="Moves left before the candles run out"><span class="candle" aria-hidden="true"><span id="candle-flame"></span><span id="candle-wax"></span></span><span id="hud-moves-left">11</span></span>
+    <span id="hud-moves">Move 0 / 11 · par 9 with bow</span>
     <span id="hud-matched" title="Joints matching the cue card">Pose 0/9</span>
     <span id="hud-score">0 pts</span>
     <button id="btn-mute-hud" class="gilt-btn" type="button" aria-label="Toggle sound">♪</button>
@@ -154,6 +154,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=0.2.0"></script>
+<script type="module" src="game.js?v=0.3.0"></script>
 </body>
 </html>
