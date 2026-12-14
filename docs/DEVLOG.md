@@ -1,5 +1,43 @@
 # Strings & Sawdust — devlog
 
+## v0.4.0 — M4 depth systems bind (2026-12-15)
+
+- The three seeded systems now bind, one at a time, then
+  combine: string wear from scene 3 (fray after 2 pulls, wax
+  pots 2, tightening to 1; limit 3 late), sandbags from scene 5
+  (cap 2, cap 3 in scene 8), the scene cue from scene 10
+  (flips at moves 9/10/12), all three together in scene 12.
+  Scene 4 is a deliberate rest beat with nothing bound.
+- Sandbag model changed from the M1 pool-cost sketch to strain:
+  heavy pegs (2, 7, 8, 9) strain the bag +1, light pegs settle
+  it −1, a heavy pull past the cap is denied by name. Route
+  tension cost under a pool is near-invariant, so a tight pool
+  is silent doom; strain makes pull ORDER the decision.
+- Cue first poses sit on an unconstrained shortest route to the
+  hidden second pose (dist(start,A) = flip move), so the first
+  card is a true waypoint. No bow lands before the flip; a bow
+  on the flip move is judged against the first cue, then the
+  card flips.
+- Pars recertified under the bound systems by an exact A*
+  solver over the full state (pose, pulls, wax, strain, flip,
+  moves) with an exact pose-distance heuristic and Pareto
+  dominance: 8,10,13 | 9,12,14 | 12,14,15 | 12,14,16 — wear
+  costs scenes 7 and 8 one action each over their M2 pars;
+  budgets stay par + 3. All 12 solve in well under a second.
+  Ablations in bot tests prove each system bites: unconstrained
+  routes fray on wear scenes, heavy-first orderings strain out
+  on every tension scene, and bowing to the first cue after the
+  flip fails.
+- UI: cue-card chips become live gauges (wax pots + frayed
+  count, strain pips, flip countdown → "second cue!"); sealed
+  chips name their binding scene. Peg buttons show wear pips,
+  a FRAYED label and heavy-peg badges; wax mode (W or the Wax
+  button) outlines frayed pegs. Card-flip animation with toast,
+  pop and chime; fray/strain pops; denial wiggles on the
+  relevant gauge. Scene cards name bound systems; how-to and
+  menu explain the three bindings. Score adds unspent wax
+  (+40/pot) and settled strain (+25/step).
+
 ## v0.3.1 — playtest legibility fixes (2026-12-15)
 
 Live FUN playtest GO (Scene 1 rank S at par, Scene 6 heavy pegs
