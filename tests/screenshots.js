@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.3.1 — capture the README / scorecard set:
+// Strings & Sawdust v0.4.0 — capture the README / scorecard set:
 // menu + active play at desktop, ultrawide and portrait, a peg-pull
 // motion sequence, complete and game-over states.
 // Run: node tests/screenshots.js
@@ -54,9 +54,26 @@ async function pull(page, peg) {
     await page.evaluate(() => window.__strings.startLevel(12));
     await page.waitForTimeout(900);
     check('scene12-1280x720', await game.shot(path.join(OUT, 'scene12-1280x720.png')));
+    // Depth-system captures: wear (frayed peg + wax button),
+    // tension (strain at cap), cue flip (second cue showing).
+    await page.evaluate(() => window.__strings.startLevel(3));
+    await page.waitForTimeout(700);
+    await pull(page, 0); await pull(page, 0);
+    await page.waitForTimeout(400);
+    check('wear-1280x720', await game.shot(path.join(OUT, 'wear-1280x720.png')));
+    await page.evaluate(() => window.__strings.startLevel(5));
+    await page.waitForTimeout(700);
+    await pull(page, 1); await pull(page, 6);
+    await page.waitForTimeout(400);
+    check('tension-1280x720', await game.shot(path.join(OUT, 'tension-1280x720.png')));
+    await page.evaluate(() => window.__strings.startLevel(10));
+    await page.waitForTimeout(700);
+    for (const peg of [0, 1, 1, 2, 2, 2, 3, 4, 5]) await pull(page, peg);
+    await page.waitForTimeout(500);
+    check('cue-flip-1280x720', await game.shot(path.join(OUT, 'cue-flip-1280x720.png')));
     await page.evaluate(() => window.__strings.startLevel(3));
     await page.waitForTimeout(600);
-    for (let i = 0; i < 16; i++) await pull(page, 0);
+    for (let i = 0; i < 16; i++) await pull(page, i % 9);
     await page.waitForTimeout(1400);
     check('gameover-1280x720', await game.shot(path.join(OUT, 'gameover-1280x720.png')));
     check('desktop: zero errors', game.errors.length === 0, game.errors.join(' | '));
