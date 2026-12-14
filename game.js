@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.4.0 — depth systems bind — a marionette pose puzzle.
+// Strings & Sawdust v0.4.1 — depth systems bind — a marionette pose puzzle.
 // Three.js 0.160.0 via CDN import map, no build step.
 // Pull a peg, strike the cue pose, take a bow.
 import * as THREE from 'three';
@@ -759,7 +759,8 @@ function endScene() {
     $('complete-line').textContent =
       `${sc.name} struck in ${state.moves} moves (par ${sc.par + 1} with the bow). The little theatre roars.`;
     $('complete-score').textContent = `${score} pts`;
-    $('btn-next').textContent = sceneIdx + 1 < SCENES.length ? 'Next scene' : 'Back to the playbill';
+    $('btn-next').textContent = 'Next scene';
+    $('btn-next').style.display = sceneIdx + 1 < SCENES.length ? '' : 'none';
     setTimeout(() => { if (state && state.status === 'won') showScreen('complete'); }, 1250);
   } else if (state.status === 'lost') {
     slumpTarget = 1;
@@ -841,6 +842,7 @@ function waxPeg(i) {
   stringEnergy[i] = 0.7; pegDip[i] = 0.6;
   spawnBurst((i - 4) * 0.5, 5.6, 0.9, 10, 0xf2e3c6, 0.8, 0.6);
   pop(`Peg ${i + 1} waxed`, 50 + (i - 4) * 4, 40, 26);
+  toast(`Peg ${i + 1} waxed sound — ${state.wear.waxPots} wax left.`);
   handleFlip(res);
   refreshHUD();
   if (state.status !== 'playing') endScene();

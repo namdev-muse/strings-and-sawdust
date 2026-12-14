@@ -70,6 +70,7 @@ npm run screenshots   # README / scorecard captures
 
 ## Version
 
+v0.4.1 — wax confirmation toast; finale panel button fix.
 v0.4.0 — M4 depth systems bind: string wear & wax (scene 3),
 sandbag strain (scene 5; heavy pegs strain, light pegs settle —
 order is the decision), and the scene-cue card flip (scene 10),
