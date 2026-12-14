@@ -1,9 +1,10 @@
-// Strings & Sawdust v0.3.1 — feel & juice pass — a marionette pose puzzle.
+// Strings & Sawdust v0.4.0 — depth systems bind — a marionette pose puzzle.
 // Three.js 0.160.0 via CDN import map, no build step.
 // Pull a peg, strike the cue pose, take a bow.
 import * as THREE from 'three';
 import {
-  VERSION, JOINTS, PEGS, SCENES, createState, applyPeg, applyBow,
+  VERSION, JOINTS, PEGS, SCENES, HEAVY_PEGS, SYSTEM_DEFS,
+  createState, applyPeg, applyWax, applyBow,
   matchedCount, isPoseMatch, scoreFor, rankFor,
 } from './physics.js';
 
@@ -42,7 +43,7 @@ function tone(freq, dur = 0.25, type = 'triangle', vol = 0.2, when = 0) {
   osc.connect(g); g.connect(masterGain); osc.start(t); osc.stop(t + dur + 0.02);
 }
 const PEG_NOTES = [262, 294, 330, 349, 392, 440, 494, 523, 587];
-const HEAVY = new Set([1, 6, 7, 8]); // torso / legs / twist strings
+const HEAVY = HEAVY_PEGS; // torso / legs / twist strings
 let noiseBuf = null;
 function noiseBurst(dur, freq, vol, when = 0, q = 1.1) {
   if (!audioCtx || settings.muted) return;
@@ -92,6 +93,17 @@ function sfxDeny() {
   if (!settings.sfx) return;
   tone(110, 0.22, 'square', 0.08); tone(98, 0.3, 'square', 0.07, 0.11);
   noiseBurst(0.09, 240, 0.10, 0, 1.4);
+}
+function sfxWax() { // a soft wax rub, then the string sings true again
+  if (!settings.sfx) return;
+  noiseBurst(0.28, 900, 0.07, 0, 0.8);
+  tone(659, 0.4, 'sine', 0.10, 0.16); tone(988, 0.35, 'sine', 0.06, 0.24);
+}
+function sfxCreak() { if (settings.sfx) noiseBurst(0.22, 420, 0.09, 0, 3.5); }
+function sfxFlip() { // paper snap + a rising chime: the second cue
+  if (!settings.sfx) return;
+  noiseBurst(0.12, 2400, 0.08, 0, 0.7);
+  [659, 880, 1175].forEach((f, i) => tone(f, 0.55, 'sine', 0.13, 0.10 + i * 0.11));
 }
 function sfxApplause() {
   if (!settings.sfx) return;
@@ -511,6 +523,7 @@ let busyUntil = 0;
 let bowAmt = 0, bowTarget = 0;
 let trauma = 0;
 let focusPeg = 0;
+let waxMode = false;
 let prevMatchedSet = null, lastActionAt = performance.now();
 let flourish = 0, candleRatio = 1;
 const pegDip = Array(9).fill(0), jointPop = Array(9).fill(0);
@@ -590,7 +603,7 @@ function buildPegBar() {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'peg-btn'; b.id = 'peg-btn-' + i;
     b.setAttribute('aria-label', `Pull peg ${i + 1}, ${JOINTS[p.joint].name}, lifts ${JOINTS[p.up].name}, drops ${JOINTS[p.down].name}`);
-    b.innerHTML = `<span class="peg-num">${i + 1}</span><span class="peg-name">${JOINTS[p.joint].name}</span><span class="peg-couple">${pegLabel(i)}</span>`;
+    b.innerHTML = `<span class="peg-num">${i + 1}</span><span class="peg-name">${JOINTS[p.joint].name}</span><span class="peg-couple">${pegLabel(i)}</span><span class="peg-heavy">— heavy —</span><span class="peg-wear" id="peg-wear-${i}"></span>`;
     b.addEventListener('click', () => { ensureAudio(); pullPeg(i); });
     b.addEventListener('mouseenter', () => { if (audioCtx) tone(PEG_NOTES[i] * 2, 0.08, 'sine', 0.018); });
     row.appendChild(b);
@@ -640,15 +653,86 @@ function refreshHUD() {
     }
   });
   prevMatchedSet = new Set(JOINTS.map((j, i) => i).filter((i) => state.pose[i] === state.target[i]));
-  $('btn-bow').classList.toggle('ready', isPoseMatch(state.pose, state.target) && state.status === 'playing');
+  const bowable = isPoseMatch(state.pose, state.target) && state.status === 'playing'
+    && (!state.cue || state.cue.flipped);
+  $('btn-bow').classList.toggle('ready', bowable);
   PEGS.forEach((p, i) => $('peg-btn-' + i).classList.toggle('focused', i === focusPeg));
+  refreshSystems();
+}
+
+// Cue-card chips become live gauges when their system binds, and
+// stay sealed "?" chips (naming the binding scene on tap) before.
+function refreshSystems() {
+  if (!state) return;
+  const wearChip = $('chip-wear'), tensionChip = $('chip-tension'), cueChip = $('chip-cue');
+  if (state.wear) {
+    const frayed = state.wear.pulls.filter((n) => n >= state.wear.limit).length;
+    wearChip.className = 'chip chip-live' + (frayed ? ' chip-hot' : '');
+    wearChip.textContent = `String wear · wax ×${state.wear.waxPots}`
+      + (frayed ? ` · ${frayed} frayed` : ` · frays at ${state.wear.limit}`);
+  } else {
+    wearChip.className = 'chip chip-locked';
+    wearChip.textContent = '? String wear';
+  }
+  if (state.tension) {
+    const { strain, cap } = state.tension;
+    tensionChip.className = 'chip chip-live' + (strain >= cap ? ' chip-hot' : '');
+    tensionChip.textContent = `Sandbags · strain ${'●'.repeat(strain)}${'○'.repeat(cap - strain)} ${strain}/${cap}`;
+  } else {
+    tensionChip.className = 'chip chip-locked';
+    tensionChip.textContent = '? Sandbags';
+  }
+  if (state.cue) {
+    if (state.cue.flipped) {
+      cueChip.className = 'chip chip-live chip-flipped';
+      cueChip.textContent = 'Scene cue · second cue!';
+      $('cue-title').firstChild.textContent = 'Second cue ';
+      $('cue-title-sub').textContent = 'strike this pose';
+    } else {
+      cueChip.className = 'chip chip-live';
+      cueChip.textContent = `Scene cue · flips in ${state.cue.atMove - state.moves}`;
+      $('cue-title').firstChild.textContent = 'First cue ';
+      $('cue-title-sub').textContent = `flips at move ${state.cue.atMove}`;
+    }
+  } else {
+    cueChip.className = 'chip chip-locked';
+    cueChip.textContent = '? Scene cue';
+    $('cue-title').firstChild.textContent = 'Cue card ';
+    $('cue-title-sub').textContent = 'strike this pose';
+  }
+  // Peg buttons: wear pips + frayed label, heavy badge, wax mode.
+  PEGS.forEach((p, i) => {
+    const btn = $('peg-btn-' + i);
+    btn.classList.toggle('heavy-bound', !!state.tension && HEAVY.has(i));
+    btn.classList.toggle('wear-bound', !!state.wear);
+    const frayed = !!state.wear && state.wear.pulls[i] >= state.wear.limit;
+    btn.classList.toggle('frayed', frayed);
+    if (state.wear) {
+      let pips = '';
+      for (let n = 0; n < state.wear.limit; n++) {
+        pips += `<span class="wear-pip${n < state.wear.pulls[i] ? ' used' : ''}"></span>`;
+      }
+      $('peg-wear-' + i).innerHTML = pips
+        + (frayed ? '<span class="peg-frayed-text">frayed · wax W</span>' : '');
+    }
+  });
+  $('pegbar').classList.toggle('wax-mode', waxMode);
+  const waxBtn = $('btn-wax');
+  waxBtn.classList.toggle('hidden', !state.wear);
+  waxBtn.classList.toggle('active', waxMode);
+  if (state.wear) {
+    waxBtn.textContent = waxMode
+      ? 'Choose a frayed peg…'
+      : `Wax a peg · ×${state.wear.waxPots}`;
+  }
 }
 
 function startScene(idx) {
   sceneIdx = Math.max(0, Math.min(SCENES.length - 1, idx));
   state = createState(SCENES[sceneIdx]);
   tweenPose(Array(9).fill(0));
-  bowAmt = 0; bowTarget = 0; focusPeg = 0;
+  bowAmt = 0; bowTarget = 0; focusPeg = 0; waxMode = false;
+  $('cuecard').classList.remove('flip-anim');
   slumpTarget = 0; flourish = 0; prevMatchedSet = null;
   lastActionAt = performance.now();
   showScreen('playing');
@@ -688,13 +772,28 @@ function endScene() {
     setTimeout(() => { if (state && state.status === 'lost') showScreen('gameover'); }, 900);
   }
 }
+// The card flip moment: animation, toast, pop and chime.
+function handleFlip(res, toastMsg) {
+  if (!res.cueFlipped || !state || state.status !== 'playing') return;
+  const card = $('cuecard');
+  card.classList.remove('flip-anim'); void card.offsetWidth;
+  card.classList.add('flip-anim');
+  setTimeout(() => card.classList.remove('flip-anim'), 780);
+  toast(toastMsg || 'The card flips — a second cue! Strike the new pose, then bow.');
+  pop('SECOND CUE!', 50, 24, 36);
+  sfxFlip(); flashScreen();
+  prevMatchedSet = null; // stamps re-earn against the second cue
+}
 function pullPeg(i) {
   if (screen !== 'playing' || !state) return { ok: false, reason: 'not playing' };
+  if (waxMode) return waxPeg(i);
   if (performance.now() < busyUntil) return { ok: false, reason: 'busy' };
   const before = matchedCount(state.pose, state.target);
   const res = applyPeg(state, i);
   if (!res.ok) {
     toast(res.reason); sfxDeny(); wiggle($('peg-btn-' + i)); wiggle($('cuecard'));
+    if (/frayed/.test(res.reason)) wiggle($('chip-wear'));
+    if (/sandbag/.test(res.reason)) wiggle($('chip-tension'));
     headShake = 1; return res;
   }
   focusPeg = i; lastActionAt = performance.now();
@@ -713,10 +812,49 @@ function pullPeg(i) {
     for (let k = before + 1; k <= after; k++) sfxChime(k, (k - before - 1) * 0.09);
     pop(`Pose ${after}/9`, 50 + (i - 4) * 4, 34, 26);
   } else if (after < before) sfxSlip();
-  if (isPoseMatch(state.pose, state.target)) { pop('THE POSE — BOW!', 50, 26, 34); flashScreen(); }
+  if (state.wear && state.wear.pulls[i] === state.wear.limit) {
+    pop(`Peg ${i + 1} frayed!`, 50 + (i - 4) * 4, 44, 24); sfxCreak();
+  }
+  if (state.tension && HEAVY.has(i) && state.tension.strain >= state.tension.cap) {
+    pop('Sandbag straining!', 50, 44, 24);
+  }
+  if (isPoseMatch(state.pose, state.target) && !res.cueFlipped) {
+    if (!state.cue || state.cue.flipped) { pop('THE POSE — BOW!', 50, 26, 34); flashScreen(); }
+    else pop(`First cue struck — the card flips at move ${state.cue.atMove}`, 50, 26, 26);
+  }
+  handleFlip(res);
   refreshHUD();
   if (state.status !== 'playing') endScene();
   return res;
+}
+function waxPeg(i) {
+  if (screen !== 'playing' || !state) return { ok: false, reason: 'not playing' };
+  if (performance.now() < busyUntil) return { ok: false, reason: 'busy' };
+  const res = applyWax(state, i);
+  if (!res.ok) {
+    toast(res.reason); sfxDeny(); wiggle($('peg-btn-' + i)); wiggle($('chip-wear'));
+    headShake = 1; refreshHUD(); return res;
+  }
+  waxMode = false;
+  focusPeg = i; lastActionAt = performance.now();
+  sfxWax();
+  stringEnergy[i] = 0.7; pegDip[i] = 0.6;
+  spawnBurst((i - 4) * 0.5, 5.6, 0.9, 10, 0xf2e3c6, 0.8, 0.6);
+  pop(`Peg ${i + 1} waxed`, 50 + (i - 4) * 4, 40, 26);
+  handleFlip(res);
+  refreshHUD();
+  if (state.status !== 'playing') endScene();
+  return res;
+}
+function toggleWaxMode() {
+  if (screen !== 'playing' || !state) return;
+  if (!state.wear) {
+    toast('No string wear binds this scene — the wax stays in its pot.');
+    sfxDeny(); wiggle($('chip-wear')); return;
+  }
+  waxMode = !waxMode;
+  if (waxMode) toast('Wax in hand — choose a frayed peg (W again to put it back).');
+  refreshHUD();
 }
 function takeBow() {
   if (screen !== 'playing' || !state) return { ok: false, reason: 'not playing' };
@@ -725,7 +863,10 @@ function takeBow() {
   if (res.won) { refreshHUD(); endScene(); return res; }
   toast(res.reason); sfxDeny();
   wiggle($('cuecard')); wiggle($('btn-bow')); headShake = 1;
+  if (/not flipped/.test(res.reason)) wiggle($('chip-cue'));
   if (settings.shake) trauma = Math.min(1, trauma + 0.18);
+  handleFlip(res, res.cueFlipped
+    ? `${res.reason} And now the card flips — second cue!` : undefined);
   refreshHUD();
   if (state.status !== 'playing') endScene();
   return res;
@@ -754,7 +895,7 @@ function buildSceneCards() {
         <span class="card-meta"><span>strike scene ${sc.id - 1} to bill it</span></span>`
       : `<span class="card-name">Scene ${sc.id} — ${sc.name}</span>
         <span class="card-meta"><span>par ${sc.par} pulls · ${sc.budget} moves</span>
-        <span>${best ? `best ${best.score} · rank ${best.rank}` : 'unstruck'}</span></span>`;
+        <span>${best ? `best ${best.score} · rank ${best.rank}` : 'unstruck'}</span>${systemsLine(sc)}</span>`;
     b.addEventListener('click', () => { ensureAudio(); startScene(i); });
     wrapEl.appendChild(b);
   });
@@ -762,6 +903,13 @@ function buildSceneCards() {
   $('menu-progress').textContent = struck
     ? `Playbill — ${struck} scene${struck === 1 ? '' : 's'} struck. The strings remember.`
     : 'Playbill — no scenes struck yet. The strings are yours.';
+}
+const SYSTEM_TAGS = { wear: 'string wear', tension: 'sandbags', cue: 'scene cue' };
+function systemsLine(sc) {
+  if (!sc.systems) return '';
+  const tags = Object.keys(SYSTEM_TAGS).filter((id) => sc.systems[id])
+    .map((id) => SYSTEM_TAGS[id]);
+  return tags.length ? `<span class="card-systems">binds: ${tags.join(' · ')}</span>` : '';
 }
 function toMenu() {
   bowTarget = 0; slumpTarget = 0; musicLift = 0;
@@ -788,9 +936,23 @@ $('btn-menu-complete').addEventListener('click', toMenu);
 $('btn-retry').addEventListener('click', () => startScene(sceneIdx));
 $('btn-menu-gameover').addEventListener('click', toMenu);
 $('btn-bow').addEventListener('click', () => { ensureAudio(); takeBow(); });
-for (const [id, name] of [['chip-wear', 'String wear'], ['chip-cue', 'Scene cue'], ['chip-tension', 'Sandbags']]) {
-  $(id).addEventListener('click', () => toast(`${name} — sealed until later scenes. The playbill keeps its secrets.`));
+for (const def of SYSTEM_DEFS) {
+  $('chip-' + def.id).addEventListener('click', () => {
+    if (!state) return;
+    if (def.id === 'wear' && state.wear) {
+      toast(`String wear — pegs fray after ${state.wear.limit} pulls; wax pots left: ${state.wear.waxPots}. Wax with W, then the peg.`);
+    } else if (def.id === 'tension' && state.tension) {
+      toast(`Sandbags — strain ${state.tension.strain}/${state.tension.cap}. Heavy pegs (2, 7, 8, 9) strain the bag; light pegs settle it.`);
+    } else if (def.id === 'cue' && state.cue) {
+      toast(state.cue.flipped
+        ? 'Scene cue — the card has flipped. Strike the second pose and bow.'
+        : `Scene cue — the card flips at move ${state.cue.atMove} to a second pose. No bow lands before the flip.`);
+    } else {
+      toast(`${def.name} — sealed until scene ${def.bindsAt}. The playbill keeps its secrets until then.`);
+    }
+  });
 }
+$('btn-wax').addEventListener('click', () => { ensureAudio(); toggleWaxMode(); });
 function setMuted(m) {
   settings.muted = m;
   if (masterGain) masterGain.gain.value = m ? 0 : settings.volume;
@@ -830,6 +992,7 @@ addEventListener('keydown', (e) => {
     else if (k === 'ArrowLeft') { focusPeg = (focusPeg + 8) % 9; refreshHUD(); }
     else if (k === 'ArrowRight') { focusPeg = (focusPeg + 1) % 9; refreshHUD(); }
     else if (k === 'Enter') pullPeg(focusPeg);
+    else if (k === 'w' || k === 'W') toggleWaxMode();
     else if (k === 'r' || k === 'R') startScene(sceneIdx);
     else if (k === 'p' || k === 'P' || k === 'Escape') showScreen('paused');
     else if (k === 'm' || k === 'M') setMuted(!settings.muted);
@@ -958,11 +1121,20 @@ window.__strings = {
     rank: state ? rankFor(state) : null,
     unlocked: save.unlocked,
     busy: performance.now() < busyUntil,
+    waxMode,
+    wear: state && state.wear ? {
+      pulls: state.wear.pulls.slice(), limit: state.wear.limit,
+      waxPots: state.wear.waxPots,
+      frayed: state.wear.pulls.map((n, i) => (n >= state.wear.limit ? i : -1)).filter((i) => i >= 0),
+    } : null,
+    tension: state && state.tension ? { ...state.tension } : null,
+    cue: state && state.cue ? { atMove: state.cue.atMove, flipped: state.cue.flipped } : null,
     musicLift, flourish, candleRatio,
     stringEnergy: Math.max(...stringEnergy),
   }),
   startLevel: (n) => startScene(n - 1),
   pullPeg: (i) => pullPeg(i),
+  waxPeg: (i) => waxPeg(i),
   bow: () => takeBow(),
   toMenu: () => toMenu(),
 };

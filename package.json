@@ -1,6 +1,6 @@
 {
   "name": "strings-and-sawdust",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Strings & Sawdust — a 3D marionette pose puzzle. Pull the string pegs, strike the cue-card pose, and take your bow before the candles run out.",
   "type": "module",
   "private": true,

@@ -7,7 +7,8 @@ pulls three strings — strike the pose, and take your bow before
 the candles run out.
 
 **Play:** https://namdev-muse.github.io/strings-and-sawdust/
-(12 scenes in four acts; depth systems bind in later scenes)
+(12 scenes in four acts; string wear, sandbags and the scene cue
+bind one at a time, then combine)
 
 ![Menu](docs/screenshots/menu-1280x720.png)
 ![Gameplay](docs/screenshots/gameplay-1280x720.png)
@@ -27,11 +28,21 @@ the candles run out.
   spent and named.
 - Win within the move budget; match par for rank S. Best score
   and rank per scene are saved.
-- Later scenes bind **string wear** (pegs fray; wax is scarce),
-  the **scene cue** (the card flips mid-scene) and **sandbags**
-  (heavy pegs cost double tension).
+- **String wear** binds from scene 3: a peg frays after a named
+  number of pulls (pips on its button show the wear) and refuses
+  further pulls until waxed. Wax with **W** then the peg, or the
+  Wax button — it costs a move and one of the scene's wax pots.
+  Unspent wax scores.
+- **Sandbags** bind from scene 5: the heavy pegs (2, 7, 8, 9)
+  strain the bag, light pegs let it settle. At full strain the
+  bag refuses another heavy pull, so the order of pulls is the
+  decision. A settled bag scores.
+- The **scene cue** binds from scene 10: at a named move the cue
+  card flips to a second pose, hidden until the flip. No bow
+  lands before the flip. Late scenes bind all three at once —
+  scene 12 binds wear, sandbags and the flip together.
 
-Controls: tap / 1–9 pull · arrows choose · Enter pulls ·
+Controls: tap / 1–9 pull · arrows choose · Enter pulls · W wax ·
 Space bows · R restage · P pause · M mute.
 
 ## Tech
@@ -39,8 +50,9 @@ Space bows · R restage · P pause · M mute.
 - Three.js 0.160.0 via CDN import map, no build step, static
   files on GitHub Pages.
 - `physics.js` is the pure simulation (no DOM, no randomness):
-  pose state, peg coupling, bow, scoring, an exact BFS solver
-  that certifies every par, and the three depth systems.
+  pose state, peg coupling, bow, scoring, the three bound depth
+  systems, and an exact A* solver (full bound state, exact
+  pose-distance heuristic) that certifies every par.
 - `game.js` renders the candlelit stage: proscenium, velvet
   curtains, painted backdrop, footlights, audience silhouettes
   and the authored marionette rig with live strings.
@@ -49,14 +61,22 @@ Space bows · R restage · P pause · M mute.
 ## Tests
 
 ```
-npm run smoke         # sim: pars, denials, bow, depth systems
-npm run bot           # solver wins; random/greedy/same-peg fail
+npm run smoke         # sim: pars, denials, bow, bound depth systems
+npm run bot           # solver wins; bots fail; system ablations
 npm run render-check  # headless browser: menu, play, win, settings
 npm run tail-check    # size sweep overflow + deep links
 npm run screenshots   # README / scorecard captures
 ```
 
 ## Version
+
+v0.4.0 — M4 depth systems bind: string wear & wax (scene 3),
+sandbag strain (scene 5; heavy pegs strain, light pegs settle —
+order is the decision), and the scene-cue card flip (scene 10),
+combining through scene 12. Live cue-card gauges, peg wear pips
+and frayed labels, heavy-peg badges, wax mode (W), card-flip
+moment, system score bonuses. Pars recertified under the bound
+systems by exact A*: 8,10,13 | 9,12,14 | 12,14,15 | 12,14,16.
 
 v0.3.1 — live-playtest legibility fixes: denial toast moved clear
 of the HUD, applause/pose pops outlined to read on the backdrop,
@@ -70,7 +90,8 @@ dimming footlights, music lift as the pose assembles, idle
 dance / breathing / slump states.
 
 v0.2.0 — M2 level craft: 12 scenes in four acts, sawtooth pars
-8,10,13 | 9,12,14 | 11,13,15 | 12,14,16, locked playbill
+8,10,13 | 9,12,14 | 11,13,15 | 12,14,16 (scenes 7/8 later +1
+under bound wear), locked playbill
 silhouettes, depth-system seeds planted in scene design.
 
 v0.1.0 — M1 core: 3 scenes (pars 8/10/13), cue card, bow,

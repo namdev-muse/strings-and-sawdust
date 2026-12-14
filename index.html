@@ -6,7 +6,7 @@
 <title>Strings &amp; Sawdust — a marionette pose puzzle</title>
 <meta name="description" content="Strings & Sawdust: a 3D marionette pose puzzle. Pull the string pegs on the control bar, strike the exact pose on the cue card, and take your bow before the candles run out.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.3.1">
+<link rel="stylesheet" href="style.css?v=0.4.0">
 <script type="importmap">
 {
   "imports": {
@@ -37,13 +37,13 @@
 
 <!-- Cue card: the target pose, joint by joint -->
 <div id="cuecard" class="hidden" aria-label="Cue card">
-  <p class="cue-title">Cue card <span>strike this pose</span></p>
+  <p class="cue-title" id="cue-title">Cue card <span id="cue-title-sub">strike this pose</span></p>
   <p class="cue-legend"><span class="pip cur"></span> where she is · <span class="pip tgt"></span> where she must be</p>
   <div id="cue-rows"></div>
   <div class="chip-row">
     <button id="chip-wear" class="chip chip-locked" type="button">? String wear</button>
-    <button id="chip-cue" class="chip chip-locked" type="button">? Scene cue</button>
     <button id="chip-tension" class="chip chip-locked" type="button">? Sandbags</button>
+    <button id="chip-cue" class="chip chip-locked" type="button">? Scene cue</button>
   </div>
   <p id="hint" class="hint"></p>
 </div>
@@ -51,10 +51,11 @@
 <!-- The control bar: nine pegs and the bow -->
 <div id="pegbar" class="hidden" aria-label="Control bar pegs">
   <div id="peg-row"></div>
+  <button id="btn-wax" class="hidden" type="button">Wax a peg</button>
   <button id="btn-bow" type="button">Take a bow</button>
 </div>
 
-<p id="controls-line" class="hidden">Tap a peg or keys 1–9 · arrows choose · Enter pulls · Space bows · R restage · P pause · M mute</p>
+<p id="controls-line" class="hidden">Tap a peg or keys 1–9 · arrows choose · Enter pulls · W wax · Space bows · R restage · P pause · M mute</p>
 
 <div id="toast" class="toast" aria-hidden="true"><span id="toast-text"></span></div>
 <div id="intro" class="intro" aria-hidden="true"><span id="intro-text"></span></div>
@@ -75,9 +76,9 @@
       <button id="btn-play" class="btn btn-primary" type="button">Raise the curtain</button>
       <p id="menu-progress" class="menu-progress">Playbill — no scenes struck yet. The strings are yours.</p>
       <ul class="menu-systems" aria-label="What binds later in the show">
-        <li><span class="sys-dot sys-wear" aria-hidden="true"></span>String wear<span>pegs fray; wax is scarce</span></li>
-        <li><span class="sys-dot sys-cue" aria-hidden="true"></span>Scene cue<span>the card flips mid-scene</span></li>
-        <li><span class="sys-dot sys-tension" aria-hidden="true"></span>Sandbags<span>heavy pegs cost double</span></li>
+        <li><span class="sys-dot sys-wear" aria-hidden="true"></span>String wear<span>from scene 3 — pegs fray; wax is scarce</span></li>
+        <li><span class="sys-dot sys-tension" aria-hidden="true"></span>Sandbags<span>from scene 5 — heavy pegs strain the bag</span></li>
+        <li><span class="sys-dot sys-cue" aria-hidden="true"></span>Scene cue<span>from scene 10 — the card flips mid-scene</span></li>
       </ul>
     </div><div class="menu-right">
       <p class="menu-label">Scenes on tonight's playbill</p>
@@ -100,7 +101,9 @@
       <li>The <strong>cue card</strong> shows the exact pose, joint by joint: filled pips are where the marionette is, gilt rings where she must be. Matched joints stamp <strong>✓</strong>. The card never tells you which pegs to pull.</li>
       <li>When the pose matches exactly, <strong>take a bow</strong> (Space) to end the scene. The bow itself costs a move — and a bow to the wrong pose is spent and named.</li>
       <li>Win within the move budget; match par for rank S. Run out of moves and the candles die on an unstruck pose.</li>
-      <li>Later scenes bind <strong>string wear</strong> (pegs fray; wax is scarce), the <strong>scene cue</strong> (the card flips mid-scene) and <strong>sandbags</strong> (heavy pegs cost double tension).</li>
+      <li><strong>String wear</strong> binds from scene 3: a peg frays after a named number of pulls — the pips on its button show the wear — and refuses further pulls until waxed. Wax with <strong>W</strong> then the peg (or the Wax button): it costs a move and one of the scene's wax pots. Unspent wax scores.</li>
+      <li><strong>Sandbags</strong> bind from scene 5: the heavy pegs (2, 7, 8, 9) strain the bag, light pegs let it settle. At full strain the bag refuses another heavy pull, so the <em>order</em> of pulls is the decision. A settled bag scores.</li>
+      <li>The <strong>scene cue</strong> binds from scene 10: at a named move the cue card flips to a second pose, hidden until the flip. No bow lands before the flip — strike the second cue, then bow. Late scenes bind all three at once.</li>
     </ul>
     <button id="btn-how-back" class="btn btn-primary" type="button">Back to the playbill</button>
   </div>
@@ -154,6 +157,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=0.3.1"></script>
+<script type="module" src="game.js?v=0.4.0"></script>
 </body>
 </html>
