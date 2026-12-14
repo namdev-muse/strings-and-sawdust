@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.2.0 — capture the README / scorecard set:
+// Strings & Sawdust v0.3.0 — capture the README / scorecard set:
 // menu + active play at desktop, ultrawide and portrait, a peg-pull
 // motion sequence, complete and game-over states.
 // Run: node tests/screenshots.js
@@ -29,7 +29,7 @@ async function pull(page, peg) {
     check('gameplay-1280x720', await game.shot(path.join(OUT, 'gameplay-1280x720.png')));
     // Motion: pull (anticipation) -> pose swings -> settle.
     await page.evaluate(() => window.__strings.pullPeg(2));
-    await page.waitForTimeout(140);
+    await page.waitForTimeout(90);
     check('motion-a-pull', await game.shot(path.join(OUT, 'motion-a-pull-1280x720.png')));
     await page.waitForTimeout(220);
     check('motion-b-swing', await game.shot(path.join(OUT, 'motion-b-swing-1280x720.png')));
@@ -43,7 +43,9 @@ async function pull(page, peg) {
     await page.waitForTimeout(400);
     check('pose-struck-1280x720', await game.shot(path.join(OUT, 'pose-struck-1280x720.png')));
     await page.evaluate(() => window.__strings.bow());
-    await page.waitForTimeout(1700);
+    await page.waitForTimeout(650);
+    check('bow-flourish-1280x720', await game.shot(path.join(OUT, 'bow-flourish-1280x720.png')));
+    await page.waitForTimeout(1200);
     check('complete-1280x720', await game.shot(path.join(OUT, 'complete-1280x720.png')));
     // Scene 3 active play + game over.
     await page.evaluate(() => window.__strings.startLevel(3));

@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.2.0 — headless render check: menu renders,
+// Strings & Sawdust v0.3.0 — headless render check: menu renders,
 // a scene starts, pegs pull, a wrong bow is named, the solver line
 // wins scene 1, settings toggles apply, no console errors.
 // Run: node tests/render-check.js
@@ -22,7 +22,7 @@ try {
   const { page } = game;
   await game.goto('');
   let inf = await page.evaluate(() => window.__strings.info());
-  check('menu renders at v0.2.0', inf.version === '0.2.0' && inf.screen === 'menu');
+  check('menu renders at v0.3.0', inf.version === '0.3.0' && inf.screen === 'menu');
   check('menu screenshot', await game.shot(path.join(SHOTS, 'menu.png')));
 
   await page.evaluate(() => window.__strings.startLevel(1));
@@ -39,6 +39,14 @@ try {
   const toast = await page.evaluate(() => document.getElementById('toast-text').textContent);
   check('wrong bow costs a move', inf.moves === 1 && inf.status === 'playing');
   check('wrong bow named in toast', /Not the cue pose/.test(toast), toast);
+  const candle = await page.evaluate(() => ({
+    left: document.getElementById('hud-moves-left').textContent,
+    wax: document.getElementById('candle-wax').style.height,
+    moves: document.getElementById('hud-moves').textContent,
+  }));
+  check('candle HUD burns down + par-with-bow label',
+    candle.left === '10' && candle.wax !== '100%' && /par 9 with bow/.test(candle.moves),
+    JSON.stringify(candle));
 
   // Restart, then the solver line wins at par (pegs 1,2,3,3,4,5,7,8 + bow).
   await page.evaluate(() => window.__strings.startLevel(1));
@@ -46,6 +54,7 @@ try {
   for (const peg of [0, 1, 2, 2, 3, 4, 6, 7]) await pull(page, peg);
   inf = await page.evaluate(() => window.__strings.info());
   check('solver line strikes the pose', inf.matched === 9, inf.matched);
+  check('music lift tracks matched joints', inf.musicLift === 9, inf.musicLift);
   check('pose-struck screenshot', await game.shot(path.join(SHOTS, 'pose-struck.png')));
   await page.evaluate(() => window.__strings.bow());
   await page.waitForTimeout(1600);

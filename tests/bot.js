@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.2.0 — bot gates. The solver path must win
+// Strings & Sawdust v0.3.0 — bot gates. The solver path must win
 // every scene at par; random, greedy, same-peg and no-input bots
 // must fail every scene. Run: node tests/bot.js
 import {
