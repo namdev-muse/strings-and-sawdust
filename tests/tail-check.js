@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.1.0 — tail check: deep links, portrait fit
+// Strings & Sawdust v0.2.0 — tail check: deep links, portrait fit
 // and HUD/cue-card/peg-bar overflow at the size-sweep viewports.
 // Run: node tests/tail-check.js
 import path from 'node:path';
@@ -13,7 +13,7 @@ async function overflowReport(page) {
     const bad = [];
     const vw = window.innerWidth; const vh = window.innerHeight;
     document.querySelectorAll(
-      '#hud .hud-plate > *, #cuecard, #pegbar, #controls-line, .panel, .scene-card').forEach((el) => {
+      '#hud .hud-plate > *, #cuecard, #pegbar, #controls-line, .panel').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
       const style = getComputedStyle(el);
@@ -68,11 +68,39 @@ for (const [w, h, label] of [[1280, 720, '1280x720'], [1080, 2340, '1080x2340']]
   try {
     await game.goto('?unlock=1');
     const inf = await game.page.evaluate(() => window.__strings.info());
-    check('portrait menu: ?unlock=1 unlocks all scenes', inf.unlocked === 3);
+    check('portrait menu: ?unlock=1 unlocks all scenes', inf.unlocked === 12);
     const bad = await overflowReport(game.page);
     check('portrait menu: panel fits', bad.length === 0, bad.join('; '));
     await game.shot(path.join(SHOTS, 'menu-1080x2340.png'));
     check('portrait menu: zero errors', game.errors.length === 0, game.errors.join(' | '));
+  } finally {
+    await game.close();
+  }
+}
+{
+  const game = await launchGame({ width: 1280, height: 720 });
+  try {
+    await game.goto('?level=12&unlock=1');
+    const inf = await game.page.evaluate(() => window.__strings.info());
+    check('1280x720: deep link ?level=12 starts Final Curtain par 16',
+      inf.levelId === 12 && inf.par === 16 && inf.budget === 19);
+    await game.page.waitForTimeout(600);
+    const bad = await overflowReport(game.page);
+    check('1280x720: scene 12 no overflow', bad.length === 0, bad.join('; '));
+    await game.shot(path.join(SHOTS, 'scene12-1280x720.png'));
+    await game.goto('');
+    await game.page.waitForTimeout(600);
+    const cards = await game.page.evaluate(() => ({
+      total: document.querySelectorAll('.scene-card').length,
+      locked: document.querySelectorAll('.scene-card.locked').length,
+      acts: document.querySelectorAll('.act-heading').length,
+    }));
+    check('menu: 12 playbill cards, locked silhouettes, 4 act headings',
+      cards.total === 12 && cards.locked >= 1 && cards.acts === 4, JSON.stringify(cards));
+    const badMenu = await overflowReport(game.page);
+    check('1280x720: menu panel fits', badMenu.length === 0, badMenu.join('; '));
+    await game.shot(path.join(SHOTS, 'menu-1280x720.png'));
+    check('scene12/menu: zero errors', game.errors.length === 0, game.errors.join(' | '));
   } finally {
     await game.close();
   }

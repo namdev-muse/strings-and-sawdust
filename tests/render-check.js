@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.1.0 — headless render check: menu renders,
+// Strings & Sawdust v0.2.0 — headless render check: menu renders,
 // a scene starts, pegs pull, a wrong bow is named, the solver line
 // wins scene 1, settings toggles apply, no console errors.
 // Run: node tests/render-check.js
@@ -22,7 +22,7 @@ try {
   const { page } = game;
   await game.goto('');
   let inf = await page.evaluate(() => window.__strings.info());
-  check('menu renders at v0.1.0', inf.version === '0.1.0' && inf.screen === 'menu');
+  check('menu renders at v0.2.0', inf.version === '0.2.0' && inf.screen === 'menu');
   check('menu screenshot', await game.shot(path.join(SHOTS, 'menu.png')));
 
   await page.evaluate(() => window.__strings.startLevel(1));

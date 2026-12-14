@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.1.0 — smoke tests for the pure sim.
+// Strings & Sawdust v0.2.0 — smoke tests for the pure sim.
 // Run: node tests/smoke.js
 import {
   VERSION, JOINTS, PEGS, SCENES, createState, applyPeg, applyBow,
@@ -13,10 +13,16 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.1.0', VERSION === '0.1.0');
+check('version is 0.2.0', VERSION === '0.2.0');
 check('nine joints', JOINTS.length === 9);
 check('nine pegs', PEGS.length === 9);
-check('three scenes at M1', SCENES.length === 3);
+check('twelve scenes at M2', SCENES.length === 12);
+check('sawtooth pars, rising peaks', SCENES.map((s) => s.par).join(',') === '8,10,13,9,12,14,11,13,15,12,14,16');
+check('four acts of three scenes', new Set(SCENES.map((s) => s.act)).size === 4);
+check('scene ids sequential', SCENES.every((s, i) => s.id === i + 1));
+check('depth seeds planted late', SCENES.slice(5).some((s) => s.seed === 'tension')
+  && SCENES.some((s) => s.seed === 'wear') && SCENES.some((s) => s.seed === 'cue'));
+check('every scene hinted', SCENES.every((s) => s.hint && s.hint.length > 10));
 check('every peg moves three distinct joints',
   PEGS.every((p) => new Set([p.joint, p.up, p.down]).size === 3));
 check('every joint is some peg\'s own joint',

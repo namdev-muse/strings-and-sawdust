@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.1.0 — capture the README / scorecard set:
+// Strings & Sawdust v0.2.0 — capture the README / scorecard set:
 // menu + active play at desktop, ultrawide and portrait, a peg-pull
 // motion sequence, complete and game-over states.
 // Run: node tests/screenshots.js
@@ -49,6 +49,11 @@ async function pull(page, peg) {
     await page.evaluate(() => window.__strings.startLevel(3));
     await page.waitForTimeout(900);
     check('scene3-1280x720', await game.shot(path.join(OUT, 'scene3-1280x720.png')));
+    await page.evaluate(() => window.__strings.startLevel(12));
+    await page.waitForTimeout(900);
+    check('scene12-1280x720', await game.shot(path.join(OUT, 'scene12-1280x720.png')));
+    await page.evaluate(() => window.__strings.startLevel(3));
+    await page.waitForTimeout(600);
     for (let i = 0; i < 16; i++) await pull(page, 0);
     await page.waitForTimeout(1400);
     check('gameover-1280x720', await game.shot(path.join(OUT, 'gameover-1280x720.png')));
