@@ -7,8 +7,7 @@ pulls three strings — strike the pose, and take your bow before
 the candles run out.
 
 **Play:** https://namdev-muse.github.io/strings-and-sawdust/
-(live from the first milestone run of the sprint; M1 was built
-locally by the chain)
+(12 scenes in four acts; depth systems bind in later scenes)
 
 ![Menu](docs/screenshots/menu-1280x720.png)
 ![Gameplay](docs/screenshots/gameplay-1280x720.png)
@@ -58,6 +57,10 @@ npm run screenshots   # README / scorecard captures
 ```
 
 ## Version
+
+v0.2.0 — M2 level craft: 12 scenes in four acts, sawtooth pars
+8,10,13 | 9,12,14 | 11,13,15 | 12,14,16, locked playbill
+silhouettes, depth-system seeds planted in scene design.
 
 v0.1.0 — M1 core: 3 scenes (pars 8/10/13), cue card, bow,
 depth systems seeded and locked as "?" chips.

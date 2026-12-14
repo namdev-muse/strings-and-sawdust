@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.1.0 — a marionette pose puzzle.
+// Strings & Sawdust v0.2.0 — a marionette pose puzzle.
 // Three.js 0.160.0 via CDN import map, no build step.
 // Pull a peg, strike the cue pose, take a bow.
 import * as THREE from 'three';
@@ -282,7 +282,7 @@ const rig = {};
 }
 
 // Control bar + pegs + strings
-const barGroup = new THREE.Group(); barGroup.position.set(0, 6.35, 0.4); scene.add(barGroup);
+const barGroup = new THREE.Group(); barGroup.position.set(0, 6.02, 0.4); scene.add(barGroup);
 const pegMeshes = [];
 {
   const barA = box(4.6, 0.12, 0.16, MAT.walnut); barGroup.add(barA);
@@ -302,7 +302,7 @@ const pegMeshes = [];
     g.fillText(String(i + 1), 48, 52);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-    label.scale.set(0.34, 0.34, 1); label.position.set(x, 0.34, 0); barGroup.add(label);
+    label.scale.set(0.30, 0.30, 1); label.position.set(x, -0.60, 0.12); barGroup.add(label);
   }
 }
 const stringTargets = () => [
@@ -536,15 +536,27 @@ function takeBow() {
 // ---------- menu ----------
 function buildSceneCards() {
   const wrapEl = $('scene-cards'); wrapEl.innerHTML = '';
+  let lastAct = null;
   SCENES.forEach((sc, i) => {
+    if (sc.act !== lastAct) {
+      lastAct = sc.act;
+      const h = document.createElement('p');
+      h.className = 'act-heading'; h.textContent = sc.act;
+      wrapEl.appendChild(h);
+    }
     const locked = sc.id > save.unlocked;
     const best = save.best[sc.id];
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'scene-card'; b.disabled = locked;
-    b.innerHTML = `<span class="card-act">${sc.act.toUpperCase()}</span>
-      <span class="card-name">${locked ? '🔒 ' : ''}Scene ${sc.id} — ${sc.name}</span>
-      <span class="card-meta"><span>par ${sc.par} pulls · ${sc.budget} moves</span>
-      <span>${best ? `best ${best.score} · rank ${best.rank}` : locked ? 'not yet billed' : 'unstruck'}</span></span>`;
+    b.type = 'button'; b.className = 'scene-card' + (locked ? ' locked' : ''); b.disabled = locked;
+    b.setAttribute('aria-label', locked
+      ? `Scene ${sc.id}, not yet billed`
+      : `Scene ${sc.id}, ${sc.name}, par ${sc.par} pulls`);
+    b.innerHTML = locked
+      ? `<span class="card-name">Scene ${sc.id} — <span class="silhouette">not yet billed</span></span>
+        <span class="card-meta"><span>strike scene ${sc.id - 1} to bill it</span></span>`
+      : `<span class="card-name">Scene ${sc.id} — ${sc.name}</span>
+        <span class="card-meta"><span>par ${sc.par} pulls · ${sc.budget} moves</span>
+        <span>${best ? `best ${best.score} · rank ${best.rank}` : 'unstruck'}</span></span>`;
     b.addEventListener('click', () => { ensureAudio(); startScene(i); });
     wrapEl.appendChild(b);
   });

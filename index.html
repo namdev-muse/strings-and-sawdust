@@ -6,7 +6,7 @@
 <title>Strings &amp; Sawdust — a marionette pose puzzle</title>
 <meta name="description" content="Strings & Sawdust: a 3D marionette pose puzzle. Pull the string pegs on the control bar, strike the exact pose on the cue card, and take your bow before the candles run out.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.1.0">
+<link rel="stylesheet" href="style.css?v=0.2.0">
 <script type="importmap">
 {
   "imports": {
@@ -38,6 +38,7 @@
 <!-- Cue card: the target pose, joint by joint -->
 <div id="cuecard" class="hidden" aria-label="Cue card">
   <p class="cue-title">Cue card <span>strike this pose</span></p>
+  <p class="cue-legend"><span class="pip cur"></span> where she is · <span class="pip tgt"></span> where she must be</p>
   <div id="cue-rows"></div>
   <div class="chip-row">
     <button id="chip-wear" class="chip chip-locked" type="button">? String wear</button>
@@ -153,6 +154,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=0.1.0"></script>
+<script type="module" src="game.js?v=0.2.0"></script>
 </body>
 </html>

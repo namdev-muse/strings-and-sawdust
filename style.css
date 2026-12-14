@@ -1,4 +1,4 @@
-/* Strings & Sawdust v0.1.0 — playbill UI kit: velvet crimson,
+/* Strings & Sawdust v0.2.0 — playbill UI kit: velvet crimson,
    gilt brass, cue-card cream, painted teal. Custom-authored for
    this game; nothing framework-default. */
 :root {
@@ -58,11 +58,15 @@ body { font-family: var(--serif); color: var(--cream); }
 .cue-row .cue-stamp { margin-left: auto; color: var(--teal); font-weight: bold; width: 16px; text-align: center; }
 .cue-row.matched .cue-name { color: var(--teal); font-weight: bold; }
 .pips { display: flex; gap: 5px; }
-.pip { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(90,58,34,0.45);
+.pip { width: 17px; height: 17px; flex: none; border-radius: 50%; border: 2px solid rgba(90,58,34,0.45);
   position: relative; }
 .pip.cur { background: var(--crimson); border-color: var(--crimson-deep); }
-.pip.tgt { border-color: var(--gilt); box-shadow: 0 0 0 2px rgba(201,162,39,0.45); }
-.pip.cur.tgt { background: var(--teal); border-color: var(--teal); }
+.pip.tgt { border: 3px solid var(--gilt); box-shadow: 0 0 0 2px rgba(122,31,43,0.55);
+  background: radial-gradient(circle, var(--gilt) 0 3px, transparent 4px); }
+.pip.cur.tgt { background: var(--teal); border-color: var(--gilt); box-shadow: 0 0 0 2px rgba(31,77,74,0.5); }
+.cue-legend { font-size: 12px; font-style: italic; color: #6b4a2a; margin-bottom: 7px;
+  display: flex; align-items: center; gap: 5px; }
+.cue-legend .pip { width: 13px; height: 13px; display: inline-block; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
 .chip { font-family: var(--serif); font-size: 12px; padding: 3px 8px; border-radius: 10px;
   border: 1px dashed var(--walnut); background: rgba(90,58,34,0.08); color: var(--walnut); cursor: pointer; }
@@ -70,7 +74,7 @@ body { font-family: var(--serif); color: var(--cream); }
 .hint { margin-top: 9px; font-size: 13px; font-style: italic; color: #6b4a2a; }
 
 /* Peg bar */
-#pegbar { position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%); z-index: 10;
+#pegbar { position: fixed; bottom: 44px; left: 50%; transform: translateX(-50%); z-index: 10;
   display: flex; align-items: stretch; gap: 12px; max-width: 98vw; }
 #peg-row { display: flex; gap: 6px; }
 .peg-btn { width: 86px; padding: 7px 4px 6px; cursor: pointer; font-family: var(--serif);
@@ -82,7 +86,7 @@ body { font-family: var(--serif); color: var(--cream); }
 .peg-btn:active { transform: translateY(1px); }
 .peg-btn .peg-num { display: block; font-size: 19px; font-weight: bold; color: var(--gilt-bright); }
 .peg-btn .peg-name { display: block; font-size: 12px; font-variant: small-caps; }
-.peg-btn .peg-couple { display: block; font-size: 10.5px; color: var(--cream-dim); margin-top: 2px; line-height: 1.25; }
+.peg-btn .peg-couple { display: block; font-size: 11.5px; color: var(--cream-dim); margin-top: 2px; line-height: 1.25; }
 #btn-bow { padding: 0 22px; white-space: nowrap; cursor: pointer; font-family: var(--serif); font-size: 18px;
   font-variant: small-caps; letter-spacing: 0.05em; color: var(--cream);
   background: linear-gradient(180deg, #9c2b3c, var(--crimson-deep));
@@ -117,15 +121,15 @@ body { font-family: var(--serif); color: var(--cream); }
 .overlay.open { display: flex; }
 .panel { background: var(--panel); border: 2px solid var(--gilt); border-radius: 10px;
   box-shadow: 0 14px 44px rgba(0,0,0,0.65), inset 0 0 0 1px rgba(201,162,39,0.3);
-  padding: 28px 34px; max-width: 560px; width: 100%; max-height: 92vh; overflow-y: auto;
+  padding: 20px 30px; max-width: 560px; width: 100%; max-height: 92vh; overflow-y: auto;
   animation: panelIn 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); text-align: center; }
 @keyframes panelIn { from { opacity: 0; transform: translateY(26px) scale(0.96); }
   to { opacity: 1; transform: none; } }
-.panel-menu { max-width: 980px; text-align: left; }
+.panel-menu { max-width: 1060px; text-align: left; }
 .menu-cols { display: flex; gap: 36px; }
 .menu-left { flex: 1.05; } .menu-right { flex: 1; }
 .title-stencil { letter-spacing: 0.34em; font-size: 12px; color: var(--gilt); }
-h1 { font-size: 64px; line-height: 1.02; color: var(--cream); font-variant: small-caps;
+h1 { font-size: 56px; line-height: 1.02; color: var(--cream); font-variant: small-caps;
   text-shadow: 0 3px 0 var(--crimson-deep), 0 6px 18px rgba(0,0,0,0.6); margin: 8px 0 2px; }
 h2 { font-size: 32px; font-variant: small-caps; color: var(--cream); margin-bottom: 12px; }
 .title-sub { color: var(--gilt-bright); font-style: italic; margin-bottom: 14px; }
@@ -138,19 +142,27 @@ h2 { font-size: 32px; font-variant: small-caps; color: var(--cream); margin-bott
 .sys-dot { width: 11px; height: 11px; border-radius: 50%; align-self: center; }
 .sys-wear { background: #b08968; } .sys-cue { background: var(--teal); border: 1px solid var(--gilt); }
 .sys-tension { background: var(--crimson); border: 1px solid var(--gilt); }
-.menu-label { font-variant: small-caps; letter-spacing: 0.08em; color: var(--gilt); margin-bottom: 10px; }
-.scene-cards { display: flex; flex-direction: column; gap: 9px; margin-bottom: 14px; }
+.menu-label { font-variant: small-caps; letter-spacing: 0.08em; color: var(--gilt); margin-bottom: 6px; }
+.scene-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 10px; }
+.act-heading { grid-column: 1 / -1; font-variant: small-caps; letter-spacing: 0.12em;
+  font-size: 13px; color: var(--gilt); border-bottom: 1px solid rgba(201,162,39,0.4);
+  padding: 3px 0 2px; }
 .scene-card { text-align: left; cursor: pointer; font-family: var(--serif); color: var(--ink);
   background: linear-gradient(180deg, #f6ead0, #e9d5a8); border: 2px solid var(--walnut);
-  border-radius: 5px; padding: 10px 14px; transition: transform 0.12s ease; }
+  border-radius: 5px; padding: 5px 10px; transition: transform 0.12s ease; }
 .scene-card:hover:not(:disabled) { transform: translateX(5px) rotate(-0.4deg); }
-.scene-card:disabled { opacity: 0.45; cursor: default; }
+.scene-card:disabled { cursor: default; }
+.scene-card.locked { background: linear-gradient(180deg, #3a2430, #241319);
+  border-color: rgba(201,162,39,0.35); color: var(--cream-dim); }
+.scene-card.locked .card-meta { color: rgba(217,196,154,0.75); }
+.scene-card .silhouette { font-style: italic; letter-spacing: 0.04em; }
 .scene-card .card-act, .scene-card .card-name { display: block; }
 .scene-card .card-act { font-size: 11px; letter-spacing: 0.14em; color: var(--crimson); }
-.scene-card .card-name { font-size: 19px; font-weight: bold; font-variant: small-caps; }
-.scene-card .card-meta { font-size: 13px; color: #6b4a2a; display: flex; justify-content: space-between; }
+.scene-card .card-name { font-size: 15px; line-height: 1.2; font-weight: bold; font-variant: small-caps; }
+.scene-card .card-meta { font-size: 11.5px; line-height: 1.25; color: #6b4a2a; display: flex;
+  justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .menu-row { display: flex; gap: 9px; flex-wrap: wrap; }
-.menu-foot { margin-top: 14px; font-size: 13px; font-style: italic; color: var(--cream-dim); }
+.menu-foot { margin-top: 8px; font-size: 13px; font-style: italic; color: var(--cream-dim); }
 .btn { font-family: var(--serif); cursor: pointer; border-radius: 7px; padding: 11px 22px;
   font-size: 16px; font-variant: small-caps; letter-spacing: 0.04em;
   transition: transform 0.12s ease, box-shadow 0.12s ease; }
@@ -185,7 +197,8 @@ body.high-contrast #cuecard { background: #fff6e0; }
   #cuecard { top: auto; bottom: 150px; left: 10px; width: 205px; padding: 9px 11px; }
   .peg-btn { width: 9.6vw; min-width: 58px; }
   .peg-btn .peg-couple { display: none; }
-  #pegbar { bottom: 30px; gap: 7px; }
+  #pegbar { bottom: 40px; gap: 7px; }
+  .scene-cards { grid-template-columns: 1fr; max-height: 46vh; overflow-y: auto; }
   #btn-bow { padding: 0 12px; font-size: 15px; }
   .hud-plate { gap: 10px; font-size: 13px; padding: 7px 12px; }
   #hud-moves-left { font-size: 23px; }
