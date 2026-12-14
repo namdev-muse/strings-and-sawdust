@@ -1,0 +1,712 @@
+// Strings & Sawdust v0.1.0 — a marionette pose puzzle.
+// Three.js 0.160.0 via CDN import map, no build step.
+// Pull a peg, strike the cue pose, take a bow.
+import * as THREE from 'three';
+import {
+  VERSION, JOINTS, PEGS, SCENES, createState, applyPeg, applyBow,
+  matchedCount, isPoseMatch, scoreFor, rankFor,
+} from './physics.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const SAVE_KEY = 'strings-and-sawdust-save-v1';
+
+// ---------- settings / save ----------
+const settings = { volume: 0.8, shake: true, flash: true, music: true, sfx: true, text: false, contrast: false, muted: false };
+let save = { unlocked: 1, best: {} };
+try {
+  const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+  if (raw && typeof raw === 'object') save = { unlocked: raw.unlocked || 1, best: raw.best || {} };
+} catch { /* fresh playbill */ }
+if (params.get('unlock') === '1') save.unlocked = SCENES.length;
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ } }
+
+// ---------- audio: plucked strings + a music-box waltz ----------
+let audioCtx = null, masterGain = null, musicTimer = null, musicStep = 0;
+function ensureAudio() {
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = settings.muted ? 0 : settings.volume;
+    masterGain.connect(audioCtx.destination);
+  } catch { audioCtx = null; }
+}
+function tone(freq, dur = 0.25, type = 'triangle', vol = 0.2, when = 0) {
+  if (!audioCtx || settings.muted) return;
+  const t = audioCtx.currentTime + when;
+  const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g); g.connect(masterGain); osc.start(t); osc.stop(t + dur + 0.02);
+}
+const PEG_NOTES = [262, 294, 330, 349, 392, 440, 494, 523, 587];
+function sfxPeg(peg) { if (settings.sfx) { tone(PEG_NOTES[peg], 0.5, 'triangle', 0.22); tone(PEG_NOTES[peg] * 2, 0.18, 'sine', 0.06); } }
+function sfxDeny() { if (settings.sfx) tone(110, 0.22, 'square', 0.08); }
+function sfxBow() { if (settings.sfx) [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.7, 'triangle', 0.18, i * 0.09)); }
+function sfxLose() { if (settings.sfx) [392, 330, 262].forEach((f, i) => tone(f, 0.55, 'sine', 0.16, i * 0.22)); }
+const WALTZ = [262, 330, 392, 349, 440, 523, 392, 494, 587, 440, 523, 659];
+function startMusic() {
+  stopMusic();
+  if (!settings.music) return;
+  musicTimer = setInterval(() => {
+    if (!audioCtx || settings.muted || document.hidden) return;
+    tone(WALTZ[musicStep % WALTZ.length], 0.6, 'sine', 0.045);
+    musicStep++;
+  }, 420);
+}
+function stopMusic() { if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } }
+
+// ---------- renderer / scene ----------
+const wrap = $('canvas-wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+wrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a0b10);
+scene.fog = new THREE.Fog(0x1a0b10, 18, 34);
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 80);
+const CAM_HOME = new THREE.Vector3(0, 3.1, 11.5);
+camera.position.copy(CAM_HOME);
+
+scene.add(new THREE.HemisphereLight(0xffe6c0, 0x2a1420, 0.75));
+const key = new THREE.DirectionalLight(0xffd9a0, 1.6);
+key.position.set(4, 9, 7); key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -7; key.shadow.camera.right = 7;
+key.shadow.camera.top = 8; key.shadow.camera.bottom = -3;
+scene.add(key);
+const foot = new THREE.PointLight(0xffb45e, 26, 16, 1.8);
+foot.position.set(0, 0.7, 4.6); scene.add(foot);
+const rim = new THREE.PointLight(0x7fd4c9, 10, 18, 1.8);
+rim.position.set(-6, 5, -2); scene.add(rim);
+
+const MAT = {
+  walnut: new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.85 }),
+  walnutDark: new THREE.MeshStandardMaterial({ color: 0x3d2614, roughness: 0.9 }),
+  crimson: new THREE.MeshStandardMaterial({ color: 0x7a1f2b, roughness: 0.95 }),
+  crimsonDeep: new THREE.MeshStandardMaterial({ color: 0x4d1220, roughness: 0.95 }),
+  gilt: new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.35, metalness: 0.75 }),
+  cream: new THREE.MeshStandardMaterial({ color: 0xf2e3c6, roughness: 0.7 }),
+  teal: new THREE.MeshStandardMaterial({ color: 0x1f4d4a, roughness: 0.8 }),
+  skin: new THREE.MeshStandardMaterial({ color: 0xe8b48c, roughness: 0.65 }),
+  dress: new THREE.MeshStandardMaterial({ color: 0x8c2b4a, roughness: 0.8 }),
+  dressTrim: new THREE.MeshStandardMaterial({ color: 0xe8c95a, roughness: 0.5, metalness: 0.4 }),
+  hair: new THREE.MeshStandardMaterial({ color: 0x2e1a0e, roughness: 0.9 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x140a10, roughness: 1 }),
+};
+function box(w, h, d, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function cyl(rt, rb, h, mat, seg = 14) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+
+// Painted backdrop: teal night, moon, rooftops (canvas texture).
+function backdropTexture() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#143c3e'); grad.addColorStop(0.6, '#1f4d4a'); grad.addColorStop(1, '#2c5f52');
+  g.fillStyle = grad; g.fillRect(0, 0, 1024, 512);
+  g.fillStyle = '#f2e3c6';
+  for (let i = 0; i < 130; i++) {
+    g.globalAlpha = 0.35 + ((i * 37) % 60) / 100;
+    g.fillRect((i * 173) % 1024, (i * 89) % 300, 2.4, 2.4);
+  }
+  g.globalAlpha = 1;
+  g.beginPath(); g.arc(820, 105, 52, 0, Math.PI * 2); g.fillStyle = '#f6ead0'; g.fill();
+  g.beginPath(); g.arc(795, 92, 46, 0, Math.PI * 2); g.fillStyle = '#1a4442'; g.fill();
+  g.fillStyle = '#122e30';
+  const roofs = [[0, 360, 190, 152], [170, 395, 150, 117], [310, 345, 210, 167], [505, 400, 160, 112],
+    [650, 355, 200, 157], [835, 390, 189, 122]];
+  for (const [x, y, w, h] of roofs) {
+    g.fillRect(x, y, w, h);
+    g.beginPath(); g.moveTo(x - 8, y); g.lineTo(x + w / 2, y - 52); g.lineTo(x + w + 8, y); g.fill();
+  }
+  g.fillStyle = '#ffca7a';
+  for (let i = 0; i < 42; i++) g.fillRect(30 + ((i * 211) % 960), 385 + ((i * 67) % 95), 9, 12);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ---------- the stage ----------
+const stage = new THREE.Group(); scene.add(stage);
+{
+  // floorboards
+  for (let i = 0; i < 13; i++) {
+    const plank = box(13, 0.18, 0.62, i % 2 ? MAT.walnut : MAT.walnutDark, 0, -0.09, -2.6 + i * 0.63);
+    stage.add(plank);
+  }
+  const apron = box(13, 0.5, 0.3, MAT.crimsonDeep, 0, -0.32, 5.6); stage.add(apron);
+  // backdrop
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(15, 7.5),
+    new THREE.MeshStandardMaterial({ map: backdropTexture(), roughness: 0.95 }));
+  back.position.set(0, 3.4, -3.4); back.receiveShadow = true; stage.add(back);
+  // proscenium: pillars, arch beam, gilt trim, crest
+  for (const sx of [-1, 1]) {
+    stage.add(box(0.85, 7.6, 0.85, MAT.walnutDark, sx * 6.1, 3.8, -0.6));
+    stage.add(box(1.05, 0.5, 1.05, MAT.gilt, sx * 6.1, 7.35, -0.6));
+    stage.add(box(1.05, 0.6, 1.05, MAT.gilt, sx * 6.1, 0.3, -0.6));
+    // curtain: folded swags of alternating crimson cylinders
+    for (let i = 0; i < 5; i++) {
+      const fold = cyl(0.30, 0.42, 7.0, i % 2 ? MAT.crimson : MAT.crimsonDeep, 10);
+      fold.position.set(sx * (5.55 - i * 0.34), 3.6, -0.15 + (i % 2) * 0.16);
+      fold.rotation.z = sx * 0.05;
+      stage.add(fold);
+    }
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.09, 8, 20), MAT.gilt);
+    tie.position.set(sx * 5.15, 2.1, 0.1); tie.rotation.x = Math.PI / 2.4; stage.add(tie);
+  }
+  stage.add(box(13.2, 0.9, 0.9, MAT.walnutDark, 0, 7.65, -0.6));
+  stage.add(box(13.2, 0.16, 0.95, MAT.gilt, 0, 7.14, -0.6));
+  const valance = cyl(0.34, 0.34, 11.4, MAT.crimson, 12);
+  valance.rotation.z = Math.PI / 2; valance.position.set(0, 6.95, -0.1); stage.add(valance);
+  const crest = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), MAT.gilt);
+  crest.position.set(0, 8.35, -0.6); crest.castShadow = true; stage.add(crest);
+  // footlights: brass cups + flame spheres
+  window.__flames = [];
+  for (let i = 0; i < 9; i++) {
+    const x = -4.8 + i * 1.2;
+    const cup = cyl(0.09, 0.16, 0.22, MAT.gilt, 10); cup.position.set(x, 0.11, 4.9); stage.add(cup);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffc46b }));
+    flame.position.set(x, 0.34, 4.9); flame.scale.y = 1.7; stage.add(flame);
+    window.__flames.push(flame);
+  }
+  // side flats: painted trees
+  for (const sx of [-1, 1]) {
+    const trunk = cyl(0.09, 0.14, 1.6, MAT.walnutDark, 8);
+    trunk.position.set(sx * 4.5, 0.8, -2.2); stage.add(trunk);
+    for (let i = 0; i < 3; i++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.85 - i * 0.16, 12, 10), MAT.teal);
+      puff.position.set(sx * 4.5 + (i - 1) * 0.4, 1.9 + i * 0.55, -2.2);
+      puff.castShadow = true; stage.add(puff);
+    }
+  }
+  // audience silhouettes (foreground)
+  for (let i = 0; i < 11; i++) {
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), MAT.dark);
+    head.position.set(-5.6 + i * 1.12, -0.55 + ((i * 29) % 3) * 0.09, 7.6);
+    stage.add(head);
+    const hat = cyl(0.36, 0.38, 0.1, MAT.dark, 12);
+    hat.position.copy(head.position); hat.position.y += 0.3; stage.add(hat);
+  }
+  // dust motes in the footlight glow
+  const dustGeo = new THREE.BufferGeometry();
+  const pts = [];
+  for (let i = 0; i < 260; i++) pts.push((Math.random() - 0.5) * 10, Math.random() * 6.4, -2 + Math.random() * 6);
+  dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+    color: 0xffd9a0, size: 0.035, transparent: true, opacity: 0.55 }));
+  dust.name = 'dust'; stage.add(dust);
+}
+
+// ---------- the marionette ----------
+const puppet = new THREE.Group(); puppet.position.set(0, 0, 0.4); scene.add(puppet);
+const rig = {};
+{
+  const hips = new THREE.Group(); hips.position.y = 2.55; puppet.add(hips); rig.hips = hips;
+  const skirt = cyl(0.34, 0.78, 1.15, MAT.dress, 18); skirt.position.y = -0.45; hips.add(skirt);
+  const skirtTrim = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.045, 8, 28), MAT.dressTrim);
+  skirtTrim.rotation.x = Math.PI / 2; skirtTrim.position.y = -1.0; hips.add(skirtTrim);
+
+  const torso = new THREE.Group(); torso.position.y = 0.12; hips.add(torso); rig.torso = torso;
+  const bodice = cyl(0.30, 0.40, 0.95, MAT.dress, 16); bodice.position.y = 0.48; torso.add(bodice);
+  const sash = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.06, 8, 24), MAT.dressTrim);
+  sash.rotation.x = Math.PI / 2; sash.position.y = 0.08; torso.add(sash);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.07, 8, 20), MAT.cream);
+  collar.rotation.x = Math.PI / 2; collar.position.y = 0.98; torso.add(collar);
+
+  const head = new THREE.Group(); head.position.y = 1.12; torso.add(head); rig.head = head;
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.34, 22, 18), MAT.skin);
+  skull.position.y = 0.34; skull.castShadow = true; head.add(skull);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 10), MAT.skin);
+  nose.rotation.x = Math.PI / 2; nose.position.set(0, 0.32, 0.38); head.add(nose);
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), MAT.dark);
+    eye.position.set(sx * 0.13, 0.42, 0.31); head.add(eye);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xd96a6a, roughness: 0.8 }));
+    cheek.position.set(sx * 0.21, 0.26, 0.27); cheek.scale.z = 0.4; head.add(cheek);
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), MAT.hair);
+    bun.position.set(sx * 0.30, 0.52, -0.05); head.add(bun);
+  }
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.36, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), MAT.hair);
+  hairCap.position.y = 0.38; head.add(hairCap);
+  const hat = new THREE.Group(); hat.position.set(0.1, 0.72, 0); hat.rotation.z = -0.22; head.add(hat);
+  const brim = cyl(0.34, 0.34, 0.045, MAT.teal, 20); hat.add(brim);
+  const crown = cyl(0.19, 0.22, 0.30, MAT.teal, 16); crown.position.y = 0.16; hat.add(crown);
+  const hatBand = cyl(0.225, 0.235, 0.08, MAT.gilt, 16); hatBand.position.y = 0.05; hat.add(hatBand);
+
+  function arm(side) { // side -1 left, +1 right
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.40, 0.88, 0); torso.add(shoulder);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), MAT.gilt);
+    ball.castShadow = true; shoulder.add(ball);
+    const upper = cyl(0.085, 0.075, 0.72, MAT.dress, 10); upper.position.y = -0.36; shoulder.add(upper);
+    const elbow = new THREE.Group(); elbow.position.y = -0.72; shoulder.add(elbow);
+    const eball = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 10), MAT.gilt);
+    elbow.add(eball);
+    const fore = cyl(0.07, 0.06, 0.66, MAT.skin, 10); fore.position.y = -0.33; elbow.add(fore);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), MAT.skin);
+    hand.position.y = -0.72; hand.castShadow = true; elbow.add(hand);
+    return { shoulder, elbow, hand };
+  }
+  const aL = arm(-1), aR = arm(1);
+  rig.armL = aL.shoulder; rig.foreL = aL.elbow; rig.handL = aL.hand;
+  rig.armR = aR.shoulder; rig.foreR = aR.elbow; rig.handR = aR.hand;
+
+  function leg(side) {
+    const hip = new THREE.Group(); hip.position.set(side * 0.20, -0.95, 0); hips.add(hip);
+    const thigh = cyl(0.10, 0.085, 0.78, MAT.cream, 10); thigh.position.y = -0.39; hip.add(thigh);
+    const knee = new THREE.Group(); knee.position.y = -0.78; hip.add(knee);
+    const shin = cyl(0.08, 0.065, 0.74, MAT.cream, 10); shin.position.y = -0.37; knee.add(shin);
+    const shoe = box(0.16, 0.10, 0.34, MAT.crimson, 0, -0.78, 0.08); knee.add(shoe);
+    return { hip, knee };
+  }
+  const lL = leg(-1), lR = leg(1);
+  rig.legL = lL.hip; rig.kneeL = lL.knee; rig.legR = lR.hip; rig.kneeR = lR.knee;
+}
+
+// Control bar + pegs + strings
+const barGroup = new THREE.Group(); barGroup.position.set(0, 6.35, 0.4); scene.add(barGroup);
+const pegMeshes = [];
+{
+  const barA = box(4.6, 0.12, 0.16, MAT.walnut); barGroup.add(barA);
+  const barB = box(0.16, 0.12, 2.4, MAT.walnut); barGroup.add(barB);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 12), MAT.gilt);
+  knob.position.y = 0.16; barGroup.add(knob);
+  for (let i = 0; i < 9; i++) {
+    const x = -2 + i * 0.5;
+    const peg = cyl(0.055, 0.07, 0.42, MAT.gilt, 10);
+    peg.position.set(x, -0.2, 0); peg.userData.peg = i; barGroup.add(peg);
+    pegMeshes.push(peg);
+    const c = document.createElement('canvas'); c.width = c.height = 96;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f2e3c6'; g.beginPath(); g.arc(48, 48, 42, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#7a1f2b'; g.lineWidth = 6; g.stroke();
+    g.fillStyle = '#4d1220'; g.font = 'bold 54px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(i + 1), 48, 52);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+    label.scale.set(0.34, 0.34, 1); label.position.set(x, 0.34, 0); barGroup.add(label);
+  }
+}
+const stringTargets = () => [
+  rig.head, rig.torso, rig.handL, rig.foreL, rig.handR, rig.foreR, rig.kneeL, rig.kneeR, rig.hips,
+];
+const stringLines = [];
+{
+  const mat = new THREE.LineBasicMaterial({ color: 0xf2e3c6, transparent: true, opacity: 0.75 });
+  for (let i = 0; i < 9; i++) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3));
+    const line = new THREE.Line(geo, mat); line.frustumCulled = false;
+    scene.add(line); stringLines.push(line);
+  }
+}
+const _v = new THREE.Vector3();
+function updateStrings() {
+  const targets = stringTargets();
+  for (let i = 0; i < 9; i++) {
+    const pos = stringLines[i].geometry.attributes.position;
+    pegMeshes[i].getWorldPosition(_v);
+    pos.setXYZ(0, _v.x, _v.y - 0.2, _v.z);
+    targets[i].getWorldPosition(_v);
+    pos.setXYZ(1, _v.x, _v.y + 0.1, _v.z);
+    pos.needsUpdate = true;
+  }
+}
+
+// Pose angles per joint notch (0..3)
+const POSE_ANGLES = {
+  head: [-0.38, -0.13, 0.13, 0.38],       // tilt z
+  torso: [0, 0.20, 0.40, 0.62],           // bow x
+  armL: [0.12, 0.72, 1.32, 1.92],         // shoulder z (mirrored sign)
+  foreL: [0, 0.55, 1.10, 1.65],           // elbow z
+  armR: [0.12, 0.72, 1.32, 1.92],
+  foreR: [0, 0.55, 1.10, 1.65],
+  legL: [-0.48, -0.16, 0.16, 0.48],       // hip x
+  legR: [-0.48, -0.16, 0.16, 0.48],
+  twist: [-0.42, -0.14, 0.14, 0.42],      // hips y
+};
+let displayedPose = Array(9).fill(0); // fractional, tweened
+function applyPoseToRig(pose, bowAmt = 0, sway = 0) {
+  const a = (id, i) => {
+    const table = POSE_ANGLES[id];
+    const f = Math.max(0, Math.min(3, pose[i]));
+    const lo = Math.floor(f), hi = Math.min(3, lo + 1);
+    return table[lo] + (table[hi] - table[lo]) * (f - lo);
+  };
+  rig.head.rotation.z = a('head', 0) + sway * 0.4;
+  rig.torso.rotation.x = a('torso', 1) + bowAmt * 0.85;
+  rig.armL.rotation.z = -a('armL', 2);
+  rig.foreL.rotation.z = -a('foreL', 3);
+  rig.armR.rotation.z = a('armR', 4);
+  rig.foreR.rotation.z = a('foreR', 5);
+  rig.legL.rotation.x = a('legL', 6);
+  rig.legR.rotation.x = a('legR', 7);
+  rig.kneeL.rotation.x = Math.max(0, -a('legL', 6)) * 0.7;
+  rig.kneeR.rotation.x = Math.max(0, -a('legR', 7)) * 0.7;
+  rig.hips.rotation.y = a('twist', 8);
+  puppet.position.y = Math.sin(performance.now() * 0.0016) * 0.05;
+}
+
+// ---------- game state / screens ----------
+let screen = 'menu'; // menu | playing | paused | complete | gameover
+let state = null;
+let sceneIdx = 0;
+let busyUntil = 0;
+let bowAmt = 0, bowTarget = 0;
+let trauma = 0;
+let focusPeg = 0;
+const tweens = [];
+
+function tweenPose(toPose, dur = 0.38) {
+  tweens.length = 0;
+  tweens.push({ from: displayedPose.slice(), to: toPose.slice(), t: 0, dur });
+  busyUntil = performance.now() + dur * 1000 * 0.72;
+}
+function showScreen(name) {
+  screen = name;
+  for (const id of ['screen-menu', 'screen-how', 'screen-settings', 'screen-pause', 'screen-complete', 'screen-gameover']) {
+    $(id).classList.toggle('open', id === 'screen-' + name);
+  }
+  const inGame = ['playing', 'paused', 'complete', 'gameover'].includes(name);
+  $('hud').classList.toggle('hidden', !inGame);
+  $('cuecard').classList.toggle('hidden', !inGame);
+  $('pegbar').classList.toggle('hidden', name !== 'playing');
+  $('controls-line').classList.toggle('hidden', name !== 'playing');
+}
+let toastTimer = null;
+function toast(msg) {
+  $('toast-text').textContent = msg;
+  $('toast').classList.add('show');
+  $('sr-status').textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
+}
+function intro(msg) {
+  $('intro-text').textContent = msg;
+  $('intro').classList.add('show');
+  setTimeout(() => $('intro').classList.remove('show'), 1900);
+}
+function pop(text, xPct = 50, yPct = 38, size = 30) {
+  const el = document.createElement('span');
+  el.className = 'pop'; el.textContent = text;
+  el.style.left = xPct + '%'; el.style.top = yPct + '%'; el.style.fontSize = size + 'px';
+  $('pops').appendChild(el);
+  setTimeout(() => el.remove(), 1150);
+}
+function flashScreen() {
+  if (!settings.flash) return;
+  const f = $('flash');
+  f.style.transition = 'none'; f.style.opacity = '0.55';
+  requestAnimationFrame(() => { f.style.transition = 'opacity 0.5s ease'; f.style.opacity = '0'; });
+}
+
+function pegLabel(i) {
+  const p = PEGS[i];
+  return `↑${JOINTS[p.up].name} ↓${JOINTS[p.down].name}`;
+}
+function buildPegBar() {
+  const row = $('peg-row'); row.innerHTML = '';
+  PEGS.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'peg-btn'; b.id = 'peg-btn-' + i;
+    b.setAttribute('aria-label', `Pull peg ${i + 1}, ${JOINTS[p.joint].name}, lifts ${JOINTS[p.up].name}, drops ${JOINTS[p.down].name}`);
+    b.innerHTML = `<span class="peg-num">${i + 1}</span><span class="peg-name">${JOINTS[p.joint].name}</span><span class="peg-couple">${pegLabel(i)}</span>`;
+    b.addEventListener('click', () => { ensureAudio(); pullPeg(i); });
+    row.appendChild(b);
+  });
+}
+function buildCueCard() {
+  const rows = $('cue-rows'); rows.innerHTML = '';
+  JOINTS.forEach((j, i) => {
+    const row = document.createElement('div');
+    row.className = 'cue-row'; row.id = 'cue-row-' + i;
+    let pips = '';
+    for (let n = 0; n < 4; n++) pips += `<span class="pip" id="pip-${i}-${n}"></span>`;
+    row.innerHTML = `<span class="cue-name">${j.name}</span><span class="pips">${pips}</span><span class="cue-stamp" id="stamp-${i}"></span>`;
+    rows.appendChild(row);
+  });
+}
+function refreshHUD() {
+  if (!state) return;
+  const sc = SCENES[sceneIdx];
+  $('hud-scene').textContent = `Scene ${sc.id} — ${sc.name}`;
+  $('hud-moves-left').textContent = `🕯 ${state.budget - state.moves}`;
+  $('hud-moves').textContent = `Move ${state.moves} / ${state.budget} · par ${sc.par}`;
+  const matched = matchedCount(state.pose, state.target);
+  $('hud-matched').textContent = `Pose ${matched}/9`;
+  $('hud-score').textContent = `${scoreFor(state)} pts`;
+  $('hud-bar').style.width = (state.moves / state.budget * 100) + '%';
+  $('hud-par-marker').style.left = ((sc.par + 1) / state.budget * 100) + '%';
+  $('hint').textContent = sc.hint;
+  JOINTS.forEach((j, i) => {
+    const isMatch = state.pose[i] === state.target[i];
+    $('cue-row-' + i).classList.toggle('matched', isMatch);
+    $('stamp-' + i).textContent = isMatch ? '✓' : '';
+    for (let n = 0; n < 4; n++) {
+      const pip = $(`pip-${i}-${n}`);
+      pip.classList.toggle('cur', state.pose[i] === n);
+      pip.classList.toggle('tgt', state.target[i] === n);
+    }
+  });
+  $('btn-bow').classList.toggle('ready', isPoseMatch(state.pose, state.target) && state.status === 'playing');
+  PEGS.forEach((p, i) => $('peg-btn-' + i).classList.toggle('focused', i === focusPeg));
+}
+
+function startScene(idx) {
+  sceneIdx = Math.max(0, Math.min(SCENES.length - 1, idx));
+  state = createState(SCENES[sceneIdx]);
+  displayedPose = Array(9).fill(0);
+  bowAmt = 0; bowTarget = 0; focusPeg = 0;
+  showScreen('playing');
+  refreshHUD();
+  intro(`Scene ${SCENES[sceneIdx].id} — ${SCENES[sceneIdx].name}`);
+}
+function endScene() {
+  const sc = SCENES[sceneIdx];
+  if (state.status === 'won') {
+    bowTarget = 1;
+    sfxBow(); flashScreen();
+    pop('APPLAUSE!', 50, 30, 42);
+    const rank = rankFor(state), score = scoreFor(state);
+    const prev = save.best[sc.id];
+    if (!prev || score > prev.score) save.best[sc.id] = { score, rank };
+    save.unlocked = Math.max(save.unlocked, Math.min(SCENES.length, sc.id + 1));
+    persist();
+    $('complete-rank').textContent = rank;
+    $('complete-line').textContent =
+      `${sc.name} struck in ${state.moves} moves (par ${sc.par + 1} with the bow). The little theatre roars.`;
+    $('complete-score').textContent = `${score} pts`;
+    $('btn-next').textContent = sceneIdx + 1 < SCENES.length ? 'Next scene' : 'Back to the playbill';
+    setTimeout(() => { if (state && state.status === 'won') showScreen('complete'); }, 1250);
+  } else if (state.status === 'lost') {
+    sfxLose();
+    if (settings.shake) trauma = Math.min(1, trauma + 0.35);
+    $('gameover-line').textContent =
+      `Out of moves on ${sc.name} with ${matchedCount(state.pose, state.target)}/9 joints struck. Restage and plan the whole pose.`;
+    $('gameover-score').textContent = `${scoreFor(state)} pts`;
+    setTimeout(() => { if (state && state.status === 'lost') showScreen('gameover'); }, 900);
+  }
+}
+function pullPeg(i) {
+  if (screen !== 'playing' || !state) return { ok: false, reason: 'not playing' };
+  if (performance.now() < busyUntil) return { ok: false, reason: 'busy' };
+  const before = matchedCount(state.pose, state.target);
+  const res = applyPeg(state, i);
+  if (!res.ok) { toast(res.reason); sfxDeny(); return res; }
+  focusPeg = i;
+  sfxPeg(i);
+  tweenPose(state.pose);
+  const after = matchedCount(state.pose, state.target);
+  if (after > before) pop(`Pose ${after}/9`, 50 + (i - 4) * 4, 34, 26);
+  if (isPoseMatch(state.pose, state.target)) { pop('THE POSE — BOW!', 50, 26, 34); flashScreen(); }
+  refreshHUD();
+  if (state.status !== 'playing') endScene();
+  return res;
+}
+function takeBow() {
+  if (screen !== 'playing' || !state) return { ok: false, reason: 'not playing' };
+  if (performance.now() < busyUntil) return { ok: false, reason: 'busy' };
+  const res = applyBow(state);
+  if (res.won) { refreshHUD(); endScene(); return res; }
+  toast(res.reason); sfxDeny();
+  if (settings.shake) trauma = Math.min(1, trauma + 0.18);
+  refreshHUD();
+  if (state.status !== 'playing') endScene();
+  return res;
+}
+
+// ---------- menu ----------
+function buildSceneCards() {
+  const wrapEl = $('scene-cards'); wrapEl.innerHTML = '';
+  SCENES.forEach((sc, i) => {
+    const locked = sc.id > save.unlocked;
+    const best = save.best[sc.id];
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'scene-card'; b.disabled = locked;
+    b.innerHTML = `<span class="card-act">${sc.act.toUpperCase()}</span>
+      <span class="card-name">${locked ? '🔒 ' : ''}Scene ${sc.id} — ${sc.name}</span>
+      <span class="card-meta"><span>par ${sc.par} pulls · ${sc.budget} moves</span>
+      <span>${best ? `best ${best.score} · rank ${best.rank}` : locked ? 'not yet billed' : 'unstruck'}</span></span>`;
+    b.addEventListener('click', () => { ensureAudio(); startScene(i); });
+    wrapEl.appendChild(b);
+  });
+  const struck = Object.keys(save.best).length;
+  $('menu-progress').textContent = struck
+    ? `Playbill — ${struck} scene${struck === 1 ? '' : 's'} struck. The strings remember.`
+    : 'Playbill — no scenes struck yet. The strings are yours.';
+}
+function toMenu() { bowTarget = 0; buildSceneCards(); showScreen('menu'); }
+
+// ---------- wiring ----------
+buildPegBar(); buildCueCard(); buildSceneCards();
+$('btn-play').addEventListener('click', () => { ensureAudio(); startMusic(); startScene(Math.min(save.unlocked, SCENES.length) - 1); });
+$('btn-how').addEventListener('click', () => showScreen('how'));
+$('btn-how-back').addEventListener('click', toMenu);
+$('btn-settings').addEventListener('click', () => showScreen('settings'));
+$('btn-settings-back').addEventListener('click', toMenu);
+$('btn-pause').addEventListener('click', () => { if (screen === 'playing') showScreen('paused'); });
+$('btn-resume').addEventListener('click', () => showScreen('playing'));
+$('btn-restart-pause').addEventListener('click', () => startScene(sceneIdx));
+$('btn-quit-pause').addEventListener('click', toMenu);
+$('btn-next').addEventListener('click', () => {
+  if (sceneIdx + 1 < SCENES.length) startScene(sceneIdx + 1); else toMenu();
+});
+$('btn-replay').addEventListener('click', () => startScene(sceneIdx));
+$('btn-menu-complete').addEventListener('click', toMenu);
+$('btn-retry').addEventListener('click', () => startScene(sceneIdx));
+$('btn-menu-gameover').addEventListener('click', toMenu);
+$('btn-bow').addEventListener('click', () => { ensureAudio(); takeBow(); });
+for (const [id, name] of [['chip-wear', 'String wear'], ['chip-cue', 'Scene cue'], ['chip-tension', 'Sandbags']]) {
+  $(id).addEventListener('click', () => toast(`${name} — sealed until later scenes. The playbill keeps its secrets.`));
+}
+function setMuted(m) {
+  settings.muted = m;
+  if (masterGain) masterGain.gain.value = m ? 0 : settings.volume;
+  $('btn-mute').textContent = m ? 'Sound: off' : 'Sound: on';
+  $('btn-mute-hud').textContent = m ? '✕' : '♪';
+}
+$('btn-mute').addEventListener('click', () => { ensureAudio(); setMuted(!settings.muted); });
+$('btn-mute-hud').addEventListener('click', () => { ensureAudio(); setMuted(!settings.muted); });
+$('set-volume').addEventListener('input', (e) => {
+  settings.volume = e.target.value / 100;
+  if (masterGain && !settings.muted) masterGain.gain.value = settings.volume;
+});
+$('set-shake').addEventListener('change', (e) => { settings.shake = e.target.checked; });
+$('set-flash').addEventListener('change', (e) => { settings.flash = e.target.checked; });
+$('set-music').addEventListener('change', (e) => { settings.music = e.target.checked; if (settings.music) startMusic(); else stopMusic(); });
+$('set-sfx').addEventListener('change', (e) => { settings.sfx = e.target.checked; });
+$('set-text').addEventListener('change', (e) => { settings.text = e.target.checked; document.body.classList.toggle('large-text', settings.text); });
+$('set-contrast').addEventListener('change', (e) => { settings.contrast = e.target.checked; document.body.classList.toggle('high-contrast', settings.contrast); });
+
+// Raycast peg clicks in 3D
+const raycaster = new THREE.Raycaster();
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  ensureAudio();
+  if (screen !== 'playing') return;
+  const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObjects(pegMeshes, false)[0];
+  if (hit) pullPeg(hit.object.userData.peg);
+});
+
+addEventListener('keydown', (e) => {
+  ensureAudio();
+  const k = e.key;
+  if (screen === 'playing') {
+    if (k >= '1' && k <= '9') pullPeg(Number(k) - 1);
+    else if (k === ' ') { e.preventDefault(); takeBow(); }
+    else if (k === 'ArrowLeft') { focusPeg = (focusPeg + 8) % 9; refreshHUD(); }
+    else if (k === 'ArrowRight') { focusPeg = (focusPeg + 1) % 9; refreshHUD(); }
+    else if (k === 'Enter') pullPeg(focusPeg);
+    else if (k === 'r' || k === 'R') startScene(sceneIdx);
+    else if (k === 'p' || k === 'P' || k === 'Escape') showScreen('paused');
+    else if (k === 'm' || k === 'M') setMuted(!settings.muted);
+  } else if (screen === 'paused' && (k === 'p' || k === 'P' || k === 'Escape')) showScreen('playing');
+  else if (screen === 'menu' && k === 'Enter') { startMusic(); startScene(0); }
+});
+
+function onResize() {
+  camera.aspect = innerWidth / innerHeight;
+  const portrait = camera.aspect < 0.85;
+  camera.position.set(0, portrait ? 3.6 : 3.1, portrait ? 16.5 : 11.5);
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', onResize);
+onResize();
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stopMusic(); });
+
+// Deep link ?level=N
+const levelParam = Number(params.get('level'));
+if (levelParam >= 1 && levelParam <= SCENES.length) {
+  save.unlocked = Math.max(save.unlocked, levelParam);
+  startScene(levelParam - 1);
+} else {
+  showScreen('menu');
+}
+
+// ---------- loop ----------
+let lastT = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  // pose tweens with overshoot
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i]; tw.t += dt;
+    const f = Math.min(1, tw.t / tw.dur);
+    const ease = 1 + 2.2 * Math.pow(f - 1, 3) + 1.2 * Math.pow(f - 1, 2); // easeOutBack-ish
+    for (let j = 0; j < 9; j++) {
+      // shortest wrap direction on the 4-notch wheel
+      let d = tw.to[j] - tw.from[j];
+      if (d > 2) d -= 4; if (d < -2) d += 4;
+      displayedPose[j] = tw.from[j] + d * ease;
+    }
+    if (f >= 1) { displayedPose = tw.to.slice(); tweens.splice(i, 1); }
+  }
+  bowAmt += (bowTarget - bowAmt) * Math.min(1, dt * 3.2);
+  const sway = Math.sin(now * 0.0011) * 0.05;
+  applyPoseToRig(displayedPose, bowAmt, sway);
+  barGroup.rotation.z = Math.sin(now * 0.0009) * 0.02;
+  barGroup.position.y = 6.35 + Math.sin(now * 0.0013) * 0.04;
+  updateStrings();
+  const flames = window.__flames || [];
+  flames.forEach((fl, i) => {
+    const s = 1 + Math.sin(now * 0.012 + i * 1.7) * 0.22;
+    fl.scale.set(s, 1.7 * s, s);
+  });
+  const dust = stage.getObjectByName('dust');
+  if (dust) dust.rotation.y = now * 0.000012;
+  foot.intensity = 26 + Math.sin(now * 0.011) * 2.4;
+  // camera: gentle menu drift + trauma shake
+  trauma = Math.max(0, trauma - dt * 1.6);
+  const shakeAmp = settings.shake ? trauma * trauma * 0.22 : 0;
+  const drift = screen === 'menu' ? Math.sin(now * 0.00022) * 0.9 : 0;
+  camera.position.x = drift + (Math.random() - 0.5) * shakeAmp;
+  camera.position.y += ((camera.aspect < 0.85 ? 3.6 : 3.1) - camera.position.y) * 0.08
+    + (Math.random() - 0.5) * shakeAmp;
+  camera.lookAt(0, 3.0, 0);
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+
+// Test hooks (not player-facing)
+window.__strings = {
+  version: VERSION,
+  info: () => ({
+    version: VERSION, screen,
+    levelId: state ? state.sceneId : null,
+    moves: state ? state.moves : 0,
+    budget: state ? state.budget : 0,
+    par: state ? state.par : 0,
+    pose: state ? state.pose.slice() : null,
+    target: state ? state.target.slice() : null,
+    matched: state ? matchedCount(state.pose, state.target) : 0,
+    status: state ? state.status : null,
+    score: state ? scoreFor(state) : 0,
+    rank: state ? rankFor(state) : null,
+    unlocked: save.unlocked,
+    busy: performance.now() < busyUntil,
+  }),
+  startLevel: (n) => startScene(n - 1),
+  pullPeg: (i) => pullPeg(i),
+  bow: () => takeBow(),
+  toMenu: () => toMenu(),
+};
