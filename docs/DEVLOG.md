@@ -1,5 +1,36 @@
 # Strings & Sawdust — devlog
 
+## v0.5.0 — M5 PEAK graphics + menu max-out (2026-12-15)
+
+- Menu is a showpiece now: the playbill splits into two gilt
+  plates (title/blurb/systems left, scene cards right) and the
+  dancing marionette holds centre stage in the gap, strings and
+  control bar visible; the camera eases back to centre in play.
+  Tonight's takings (total best score + ranks) fill the left
+  plate — progression on the menu, not just in the save.
+- Authored forms first: apron with pocket and gilt trim,
+  scalloped cream underskirt, striped stocking rings, shoe
+  buckles, puff sleeves, bodice buttons, necklace, sash bow,
+  feathered hat, painted mouth and hair bow.
+- Materials: procedural canvas textures — walnut grain with
+  knots (floor, proscenium, control bar), crimson velvet with
+  gilt damask diamonds (curtains, valance), brocade dots on the
+  dress. No flat-fill hero/world surfaces left.
+- Stage dressing: gilt rosettes + crimson beads on the arch,
+  column fluting, valance scallops with tassels, painted house
+  flats with lit windows, lamp posts, sandbag stacks on ropes
+  with pulleys and a wax pot on a stool at the wings — the depth
+  systems' props live in the world. Backdrop repainted with a
+  church spire, chimneys with smoke, moon halo, brush streaks
+  and cross-barred windows.
+- Lighting: warm spotlight from the flies with a visible beam,
+  footlight glow sprites; footlights and audience (shoulders,
+  top hats, bowlers) raised into the landscape frame so the
+  bow flourish reads. Portrait crest shrunk with a gilt ring.
+- UI kit: paper-ruled cue card with gilt inner rule, wood-grain
+  peg buttons, sheen sweep on primary buttons, larger FRAYED
+  labels and wear pips (M4 defects).
+
 ## v0.4.0 — M4 depth systems bind (2026-12-15)
 
 - The three seeded systems now bind, one at a time, then
