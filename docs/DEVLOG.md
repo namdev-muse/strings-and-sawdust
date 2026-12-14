@@ -1,5 +1,15 @@
 # Strings & Sawdust — devlog
 
+## v0.3.1 — playtest legibility fixes (2026-12-15)
+
+Live FUN playtest GO (Scene 1 rank S at par, Scene 6 heavy pegs
+responsive), with defects: denial toast unreadable behind the
+HUD/control bar, pose/applause pops low-contrast, petals square.
+Fixed: toast rehomed above the peg bar with a gilt plate, pops
+centred cream-on-crimson outline, round petal sprites. Noted for
+M5: menu panel hides the dancing marionette; footlights/audience
+sit below the peg-bar frame so flare/bounce barely read.
+
 ## v0.3.0 — M3 feel & juice (2026-12-15)
 
 - Every pull now reads as three events: the pulled joint leads,
