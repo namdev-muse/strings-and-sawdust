@@ -1,5 +1,9 @@
 # Strings & Sawdust — devlog
 
+## v1.0.0 — release (2026-12-15)
+
+- M6 release gate: M1–M5 done and live-playtested FUN GO, visual scorecard 2.7 average with no category below 2 (hero/world/lighting/UI 3). Release-only version bump from the playtested v0.5.1 build — no gameplay, feel or UI changes. Final live playthrough on v1.0.0 before tagging.
+
 ## v0.5.1 — live-playtest fixes (2026-12-15)
 
 - Live FUN GO (Scene 1 rank S 1450, Scene 12 responsive), with
