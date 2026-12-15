@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.5.0 — headless render check: menu renders,
+// Strings & Sawdust v0.5.1 — headless render check: menu renders,
 // a scene starts, pegs pull, a wrong bow is named, the solver line
 // wins scene 1, the bound depth systems (wear gauge + wax flow,
 // strain gauge, cue countdown + flip) work through the hooks,
@@ -24,7 +24,7 @@ try {
   const { page } = game;
   await game.goto('');
   let inf = await page.evaluate(() => window.__strings.info());
-  check('menu renders at v0.5.0', inf.version === '0.5.0' && inf.screen === 'menu');
+  check('menu renders at v0.5.1', inf.version === '0.5.1' && inf.screen === 'menu');
   check('menu screenshot', await game.shot(path.join(SHOTS, 'menu.png')));
 
   await page.evaluate(() => window.__strings.startLevel(1));
