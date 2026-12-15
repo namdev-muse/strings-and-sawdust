@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.5.1 — tail check: deep links, portrait fit
+// Strings & Sawdust v1.0.0 — tail check: deep links, portrait fit
 // and HUD/cue-card/peg-bar overflow at the size-sweep viewports.
 // Run: node tests/tail-check.js
 import path from 'node:path';

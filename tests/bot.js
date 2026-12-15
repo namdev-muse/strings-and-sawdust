@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.5.1 — bot gates. The solver action list
+// Strings & Sawdust v1.0.0 — bot gates. The solver action list
 // must win every scene at par under the bound systems; random,
 // greedy, same-peg and no-input bots must fail every scene.
 // Ablations prove each system changes optimal play. Denials cost

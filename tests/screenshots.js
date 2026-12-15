@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.5.1 — capture the README / scorecard set:
+// Strings & Sawdust v1.0.0 — capture the README / scorecard set:
 // menu + active play at desktop, ultrawide and portrait, a peg-pull
 // motion sequence, complete and game-over states.
 // Run: node tests/screenshots.js
