@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.5.0 — PEAK graphics + menu max-out — a marionette pose puzzle.
+// Strings & Sawdust v0.5.1 — PEAK graphics + menu max-out — a marionette pose puzzle.
 // Three.js 0.160.0 via CDN import map, no build step.
 // Pull a peg, strike the cue pose, take a bow.
 import * as THREE from 'three';
@@ -382,15 +382,15 @@ const curtainFolds = [], audienceHeads = [], footFlames = [], footGlows = [];
   })();
   for (let i = 0; i < 9; i++) {
     const x = -4.8 + i * 1.2;
-    const cup = cyl(0.10, 0.19, 0.26, MAT.gilt, 10); cup.position.set(x, 0.13, 4.05); stage.add(cup);
+    const cup = cyl(0.10, 0.19, 0.26, MAT.gilt, 10); cup.position.set(x, 0.13, 3.68); stage.add(cup);
     const flame = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8),
       new THREE.MeshBasicMaterial({ color: 0xffd98a }));
-    flame.position.set(x, 0.40, 4.05); flame.scale.y = 1.7; stage.add(flame);
+    flame.position.set(x, 0.40, 3.68); flame.scale.y = 1.7; stage.add(flame);
     footFlames.push(flame);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glowTex, transparent: true, opacity: 0.75,
       blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.scale.set(1.15, 1.15, 1); glow.position.set(x, 0.44, 4.05);
+    glow.scale.set(1.15, 1.15, 1); glow.position.set(x, 0.44, 3.68);
     stage.add(glow); footGlows.push(glow);
   }
   // visible spotlight beam from the flies onto the marionette
@@ -414,13 +414,15 @@ const curtainFolds = [], audienceHeads = [], footFlames = [], footGlows = [];
   // working props of the depth systems: sandbag stacks on ropes
   // (tension) and a wax pot on a stool (wear) at the wings.
   for (const sx of [-1, 1]) {
-    const house = box(1.7, 1.9, 0.18, MAT.crimsonDeep, sx * 4.55, 0.95, -2.85); stage.add(house);
+    const house = box(1.7, 1.9, 0.18, MAT.walnutDark, sx * 3.78, 0.95, -3.0); stage.add(house);
     const roof = cyl(0.02, 1.25, 0.8, MAT.crimsonDeep, 4);
     roof.rotation.y = Math.PI / 4; roof.scale.z = 0.28;
-    roof.position.set(sx * 4.55, 2.25, -2.85); stage.add(roof);
+    roof.position.set(sx * 3.78, 2.25, -3.0); stage.add(roof);
     for (const [wx, wy] of [[-0.42, 1.25], [0.42, 1.25], [0, 0.55]]) {
-      const win = box(0.30, 0.38, 0.05,
-        new THREE.MeshBasicMaterial({ color: 0xffca7a }), sx * 4.55 + wx, wy, -2.74);
+      const frame = box(0.38, 0.46, 0.04, MAT.cream, sx * 3.78 + wx, wy, -2.90);
+      stage.add(frame);
+      const win = box(0.28, 0.36, 0.05,
+        new THREE.MeshBasicMaterial({ color: 0xe8b96a }), sx * 3.78 + wx, wy, -2.88);
       stage.add(win);
     }
     const post = cyl(0.045, 0.06, 2.3, MAT.dark, 8);
@@ -457,7 +459,7 @@ const curtainFolds = [], audienceHeads = [], footFlames = [], footGlows = [];
   // audience silhouettes (foreground)
   for (let i = 0; i < 11; i++) {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), MAT.dark);
-    head.position.set(-5.6 + i * 1.12, -0.30 + ((i * 29) % 3) * 0.09, 7.35);
+    head.position.set(-5.6 + i * 1.12, -0.16 + ((i * 29) % 3) * 0.09, 7.35);
     head.userData = { baseY: head.position.y, i };
     stage.add(head); audienceHeads.push(head);
     const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.52, 12, 10), MAT.dark);
@@ -510,7 +512,7 @@ const petalTex = (() => {
   return new THREE.CanvasTexture(c);
 })();
 const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({
-  size: 0.16, map: petalTex, vertexColors: true, transparent: true,
+  size: 0.23, map: petalTex, vertexColors: true, transparent: true,
   opacity: 0.95, depthWrite: false }));
 particles.frustumCulled = false; scene.add(particles);
 const _c = new THREE.Color();
@@ -584,6 +586,9 @@ const rig = {};
   }
 
   const head = new THREE.Group(); head.position.y = 1.12; torso.add(head); rig.head = head;
+  const neck = cyl(0.105, 0.13, 0.40, MAT.skin, 12); neck.position.y = -0.10; head.add(neck);
+  const neckBall = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), MAT.gilt);
+  neckBall.position.y = -0.16; head.add(neckBall);
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.34, 22, 18), MAT.skin);
   skull.position.y = 0.34; skull.castShadow = true; head.add(skull);
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 10), MAT.skin);
@@ -1005,7 +1010,7 @@ function endScene() {
     $('complete-score').textContent = `${score} pts`;
     $('btn-next').textContent = 'Next scene';
     $('btn-next').style.display = sceneIdx + 1 < SCENES.length ? '' : 'none';
-    setTimeout(() => { if (state && state.status === 'won') showScreen('complete'); }, 1250);
+    setTimeout(() => { if (state && state.status === 'won') showScreen('complete'); }, 1750);
   } else if (state.status === 'lost') {
     slumpTarget = 1;
     sfxLose();

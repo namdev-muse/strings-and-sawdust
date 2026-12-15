@@ -70,6 +70,10 @@ npm run screenshots   # README / scorecard captures
 
 ## Version
 
+v0.5.1 — live-playtest fixes: neck + gilt joint ball (head read
+floating), house flats moved inside the curtain line with framed
+windows, footlights/audience raised into frame, bow flourish
+plays uncovered before the result panel, larger petals.
 v0.5.0 — PEAK graphics + menu max-out: the playbill splits into
 two gilt plates with the dancing marionette centre stage between
 them; procedural walnut grain, velvet damask and dress brocade;
