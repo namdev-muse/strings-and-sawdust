@@ -1,5 +1,16 @@
 # Strings & Sawdust — devlog
 
+## v0.5.1 — live-playtest fixes (2026-12-15)
+
+- Live FUN GO (Scene 1 rank S 1450, Scene 12 responsive), with
+  defects: head floated above the collar (no neck), house-flat
+  windows peeked from behind curtains as floating rectangles,
+  footlights half-clipped, audience below frame, result panel
+  covered the bow flourish. Fixed: skin neck + gilt joint ball,
+  houses moved inside the curtain line with cream window frames,
+  footlights/audience raised, complete panel delayed to 1.75s
+  so the flourish plays uncovered, petals enlarged.
+
 ## v0.5.0 — M5 PEAK graphics + menu max-out (2026-12-15)
 
 - Menu is a showpiece now: the playbill splits into two gilt
