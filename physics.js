@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.5.1 — pure simulation. No DOM, no canvas,
+// Strings & Sawdust v1.0.0 — pure simulation. No DOM, no canvas,
 // no Math.random: the same taps always strike the same pose.
 //
 // One readable verb: pull a string peg. Each of the nine pegs on
@@ -23,7 +23,7 @@
 // tension prices heavy-peg order, and the flip makes the first
 // pose a waypoint, not the destination.
 
-export const VERSION = '0.5.1';
+export const VERSION = '1.0.0';
 export const NOTCHES = 4;
 
 export const JOINTS = [

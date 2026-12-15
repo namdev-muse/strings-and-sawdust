@@ -70,6 +70,7 @@ npm run screenshots   # README / scorecard captures
 
 ## Version
 
+v1.0.0 — release. Twelve scenes, string wear & wax, sandbag strain and the scene-cue flip all bound and combined; PEAK playbill menu and candlelit stage; solver-certified pars; visual scorecard 2.7 average, no category below 2.
 v0.5.1 — live-playtest fixes: neck + gilt joint ball (head read
 floating), house flats moved inside the curtain line with framed
 windows, footlights/audience raised into frame, bow flourish

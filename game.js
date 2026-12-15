@@ -1,4 +1,4 @@
-// Strings & Sawdust v0.5.1 — PEAK graphics + menu max-out — a marionette pose puzzle.
+// Strings & Sawdust v1.0.0 — release — a marionette pose puzzle.
 // Three.js 0.160.0 via CDN import map, no build step.
 // Pull a peg, strike the cue pose, take a bow.
 import * as THREE from 'three';
